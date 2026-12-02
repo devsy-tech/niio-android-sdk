@@ -41,7 +41,7 @@ android {
 }
 
 dependencies {
-    // An app outside this repo uses: implementation("com.github.tahaiqbaldevsy:niio-android-sdk:<version>")
+    // An app outside this repo uses: implementation("com.github.devsy-tech:niio-android-sdk:<version>")
     implementation(project(":niio-chat"))
     // Scans the portal's QR code. Runs in Google Play services: no camera permission.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")

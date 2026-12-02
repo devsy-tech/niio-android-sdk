@@ -39,9 +39,6 @@ Give your app an endpoint that returns a token for the signed-in customer.
 
 ## 3. Add the SDK
 
-> The SDK is moving to the `devsy-tech` GitHub organisation. Its package will then be
-> `com.github.devsy-tech:niio-android-sdk`; the Niio portal always shows the current line.
-
 ```kotlin
 // settings.gradle.kts
 dependencyResolutionManagement {
@@ -54,7 +51,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.tahaiqbaldevsy:niio-android-sdk:1.0.0")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.0.0")
 }
 ```
 
@@ -152,5 +149,5 @@ To try a widget: tap **Chat with us**, then **Scan QR**, and scan the QR code fr
 ```
 
 To release a version, push a tag: `git tag 1.0.1 && git push origin 1.0.1`. JitPack
-serves it as `com.github.tahaiqbaldevsy:niio-android-sdk:1.0.1`, and the Release workflow
+serves it as `com.github.devsy-tech:niio-android-sdk:1.0.1`, and the Release workflow
 attaches the demo APK to a GitHub release.

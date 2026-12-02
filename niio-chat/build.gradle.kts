@@ -38,14 +38,14 @@ android {
 publishing {
     publications {
         register<MavenPublication>("release") {
-            groupId = "com.github.tahaiqbaldevsy"
+            groupId = "com.github.devsy-tech"
             artifactId = "niio-android-sdk"
             version = sdkVersion
             afterEvaluate { from(components["release"]) }
             pom {
                 name.set("Niio Android SDK")
                 description.set("Niio chat support (the Niio chat widget) inside Android apps.")
-                url.set("https://github.com/tahaiqbaldevsy/niio-android-sdk")
+                url.set("https://github.com/devsy-tech/niio-android-sdk")
             }
         }
     }
