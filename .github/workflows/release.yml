@@ -1,0 +1,33 @@
+name: Release
+
+# Tag a version (git tag 1.0.1 && git push origin 1.0.1): JitPack serves that
+# tag as com.github.tahaiqbaldevsy:niio-android-sdk:1.0.1, and this attaches the
+# demo app to a GitHub release, where the portal's "Get the demo app" links.
+on:
+  push:
+    tags: ["*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the demo app
+        run: |
+          ./gradlew :sample:assembleDebug -PsdkVersion=${{ github.ref_name }} --console=plain
+          cp sample/build/outputs/apk/debug/sample-debug.apk niio-demo-mart-${{ github.ref_name }}.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: niio-demo-mart-${{ github.ref_name }}.apk
+          generate_release_notes: true

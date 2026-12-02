@@ -1,0 +1,76 @@
+package ai.niio.demo
+
+import ai.niio.chat.NiioChatButton
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import android.widget.Toast
+
+/**
+ * The demo store's home screen. Its "Chat with us" button opens the setup
+ * screen until the chat is connected, and the chat itself after that.
+ */
+class HomeActivity : Activity() {
+    private lateinit var settings: Settings
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_home)
+        window.statusBarColor = 0xFF0F766E.toInt()
+        settings = Settings(this)
+
+        // The SDK's button opens the chat once NiioChat is configured.
+        findViewById<NiioChatButton>(R.id.chat_fab).onNotConfigured = {
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
+        findViewById<View>(R.id.details).setOnClickListener {
+            startActivity(Intent(this, SetupActivity::class.java))
+        }
+        findViewById<View>(R.id.disconnect).setOnClickListener { confirmDisconnect() }
+
+        // The store itself is only scenery.
+        val demo = View.OnClickListener {
+            Toast.makeText(this, "This is a demo store: try Chat with us", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<View>(R.id.shop_now).setOnClickListener(demo)
+        forEachTagged(window.decorView, setOf("category", "product")) { it.setOnClickListener(demo) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render()
+    }
+
+    private fun render() {
+        val connected = settings.isConnected()
+        findViewById<View>(R.id.disconnect).visibility = if (connected) View.VISIBLE else View.GONE
+        findViewById<TextView>(R.id.chat_status).apply {
+            text = if (connected) "● Chat connected" else "Chat not set up"
+            setTextColor(if (connected) 0xFF0F766E.toInt() else 0xFFFFFFFF.toInt())
+            setBackgroundResource(if (connected) R.drawable.bg_pill_on else R.drawable.bg_pill_off)
+        }
+    }
+
+    private fun confirmDisconnect() {
+        AlertDialog.Builder(this)
+            .setTitle("Disconnect chat support?")
+            .setMessage("The app forgets its token and API key. Chat with us will ask you to connect again.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Disconnect") { _, _ ->
+                settings.disconnect()
+                EventLog.add("Chat disconnected")
+                ChatAppWidget.refreshAll(this)
+                render()
+            }
+            .show()
+    }
+
+    private fun forEachTagged(view: View, tags: Set<String>, action: (View) -> Unit) {
+        if ((view.tag as? String)?.let { it in tags } == true) action(view)
+        if (view is ViewGroup) for (i in 0 until view.childCount) forEachTagged(view.getChildAt(i), tags, action)
+    }
+}

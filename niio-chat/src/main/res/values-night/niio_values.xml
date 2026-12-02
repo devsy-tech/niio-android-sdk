@@ -1,0 +1,3 @@
+<resources>
+    <style name="niio_ChatTheme" parent="@android:style/Theme.Material.NoActionBar" />
+</resources>

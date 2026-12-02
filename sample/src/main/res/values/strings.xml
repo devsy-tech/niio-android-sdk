@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Niio Demo Mart</string>
+    <string name="chat_title">Chat support</string>
+    <string name="setup_title">Connect chat support</string>
+    <string name="widget_title">Chat with us</string>
+    <string name="widget_subtitle">Tap to open the assistant</string>
+    <string name="widget_description">Opens the Niio chat widget</string>
+</resources>

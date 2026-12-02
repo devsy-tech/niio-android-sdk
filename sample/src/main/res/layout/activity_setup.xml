@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView style="@style/Hint" android:layout_marginTop="0dp"
+            android:text="Quickest: in the portal, Deploy → Web, pick a widget and a customer under the test, tap Open on phone, and scan its QR code here. It fills in everything below." />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="horizontal">
+            <Button android:id="@+id/scan_qr" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:text="Scan QR" />
+            <Button android:id="@+id/paste_link" android:layout_width="0dp"
+                android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="8dp" android:text="Paste link" />
+        </LinearLayout>
+
+        <TextView style="@style/Label" android:text="Niio web app URL (serves /widget)" />
+        <EditText android:id="@+id/widget_url" style="@style/Field"
+            android:hint="https://app.niio.ai" android:inputType="textUri" />
+
+        <TextView style="@style/Label" android:text="Niio API URL" />
+        <EditText android:id="@+id/api_url" style="@style/Field"
+            android:hint="https://api.niio.ai" android:inputType="textUri" />
+
+        <TextView style="@style/Label" android:text="Widget (deployment) ID" />
+        <EditText android:id="@+id/deployment_id" style="@style/Field"
+            android:hint="00000000-0000-0000-0000-000000000000" android:inputType="text" />
+
+        <TextView style="@style/Label" android:text="Theme" />
+        <Spinner android:id="@+id/theme" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:entries="@array/themes" />
+
+        <TextView style="@style/Label" android:text="Session token" />
+        <RadioGroup android:id="@+id/mode" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <RadioButton android:id="@+id/mode_mint" android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Make tokens here with an API key (test only)" />
+            <RadioButton android:id="@+id/mode_paste" android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Use a token: scanned, or pasted (no refresh)" />
+        </RadioGroup>
+
+        <LinearLayout android:id="@+id/mint_group" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/Hint"
+                android:text="A real app never holds the API key: its own server makes the tokens. This is only so the widget can be tried without one." />
+            <TextView style="@style/Label" android:text="API key (X-API-Key)" />
+            <EditText android:id="@+id/api_key" style="@style/Field"
+                android:inputType="textPassword" />
+            <TextView style="@style/Label" android:text="Client user ID" />
+            <EditText android:id="@+id/client_user_id" style="@style/Field"
+                android:hint="00000000-0000-0000-0000-000000000000" android:inputType="text" />
+            <TextView style="@style/Label" android:text="Token lifetime (minutes, 1-1440)" />
+            <EditText android:id="@+id/expires" style="@style/Field" android:inputType="number" />
+            <TextView style="@style/Hint"
+                android:text="The widget asks for a new token a minute before this runs out. Use 2-3 minutes to watch a refresh happen." />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/paste_group" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/Label" android:text="Session token (JWT)" />
+            <EditText android:id="@+id/pasted_token" style="@style/Field"
+                android:gravity="top" android:inputType="textMultiLine|textNoSuggestions"
+                android:minLines="3" />
+        </LinearLayout>
+
+        <Button android:id="@+id/open_chat" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:text="Connect and open chat" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:text="Event log" android:textStyle="bold" />
+            <Button android:id="@+id/clear_log" style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Clear" />
+        </LinearLayout>
+        <TextView android:id="@+id/log" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:fontFamily="monospace"
+            android:textIsSelectable="true" android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

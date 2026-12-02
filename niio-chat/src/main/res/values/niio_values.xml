@@ -1,0 +1,13 @@
+<resources>
+    <string name="niio_open_chat">Open chat</string>
+    <string name="niio_chat_unavailable">Chat is unavailable right now. Please try again.</string>
+
+    <declare-styleable name="NiioChatButton">
+        <attr name="niio_color" format="color" />
+        <attr name="niio_contentColor" format="color" />
+        <attr name="niio_text" format="string" />
+    </declare-styleable>
+
+    <!-- The chat screen. Override niio_ChatTheme in your app to change it. -->
+    <style name="niio_ChatTheme" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

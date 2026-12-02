@@ -1,0 +1,5 @@
+# JitPack builds the SDK from a git tag: com.github.tahaiqbaldevsy:niio-android-sdk:<tag>
+jdk:
+  - openjdk17
+install:
+  - ./gradlew :niio-chat:publishReleasePublicationToMavenLocal --no-daemon
