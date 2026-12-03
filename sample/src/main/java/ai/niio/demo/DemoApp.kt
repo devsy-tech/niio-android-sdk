@@ -12,6 +12,8 @@ class DemoApp : Application() {
     override fun onCreate() {
         super.onCreate()
         NiioChat.listener = ai.niio.chat.NiioChatListener { EventLog.add(describe(it)) }
+        NiioChat.notificationIcon = R.drawable.ic_chat
         Settings(this).configureNiio(this)
+        DemoPush.start(this)
     }
 }

@@ -145,7 +145,13 @@ internal object NiioPush {
         ensureChannel(context)
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                // As Firebase does for its own notifications: without CLEAR_TOP,
+                // a running app (say, on the chat screen) is only brought to the
+                // front and its launcher activity never sees the tap.
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
                 putExtra(EXTRA_FLAG, "1")
                 chatId?.let { putExtra(EXTRA_CHAT, it) }
             }

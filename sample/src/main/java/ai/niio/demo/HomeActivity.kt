@@ -1,9 +1,13 @@
 package ai.niio.demo
 
+import ai.niio.chat.NiioChat
 import ai.niio.chat.NiioChatButton
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +27,10 @@ class HomeActivity : Activity() {
         window.statusBarColor = 0xFF0F766E.toInt()
         settings = Settings(this)
 
+        // 3. A tapped reply notification opens its chat.
+        NiioChat.handleIntent(this, intent)
+        askForNotifications()
+
         // The SDK's button opens the chat once NiioChat is configured.
         findViewById<NiioChatButton>(R.id.chat_fab).onNotConfigured = {
             startActivity(Intent(this, SetupActivity::class.java))
@@ -38,6 +46,21 @@ class HomeActivity : Activity() {
         }
         findViewById<View>(R.id.shop_now).setOnClickListener(demo)
         forEachTagged(window.decorView, setOf("category", "product")) { it.setOnClickListener(demo) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        NiioChat.handleIntent(this, intent)
+    }
+
+    /** Android 13+ asks before an app may show notifications. */
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
     }
 
     override fun onResume() {

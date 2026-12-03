@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Push notifications need the demo's Firebase project. Its google-services.json
+// is not in git: put it in sample/ (CI writes it from the GOOGLE_SERVICES_JSON
+// secret). Without it the demo builds and works, just without push.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "ai.niio.demo"
     compileSdk = 35
@@ -45,4 +52,7 @@ dependencies {
     implementation(project(":niio-chat"))
     // Scans the portal's QR code. Runs in Google Play services: no camera permission.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // Push notifications (see DemoPush.kt).
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
 }
