@@ -20,7 +20,7 @@ The API key stays on your server.
 ## 2. Add the package
 
 ```bash
-npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.1.0/react-native-niio-chat-1.1.0.tgz
+npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.2.0/react-native-niio-chat-1.2.0.tgz
 ```
 
 It links itself. The SDK needs Android 8.0 or newer, so in `android/build.gradle` set:
@@ -63,9 +63,40 @@ Events, for logging or analytics:
 ```js
 const stop = NiioChat.onEvent((event) => console.log(event));
 // event.type: 'opened' | 'closed' | 'tokenReceived' | 'tokenFailed' | 'pageFailed'
+//             | 'pushRegistered' | 'pushRegistrationFailed'
 ```
 
 TypeScript types are included.
+
+
+## Push notifications (optional)
+
+When support or the AI replies while the customer is out of the chat, their phone
+gets a notification; tapping it opens that chat. It needs Firebase Cloud Messaging in
+your app (`@react-native-firebase/messaging`) and your Firebase key uploaded in the
+portal (Deploy → Android → your widget → Notifications), where **Send test
+notification** checks it.
+
+```js
+import messaging from '@react-native-firebase/messaging';
+
+// After NiioChat.configure:
+await NiioChat.setPushToken(await messaging().getToken());
+messaging().onTokenRefresh((token) => NiioChat.setPushToken(token));
+
+// While the app is open, Firebase hands messages to JavaScript instead of showing them.
+messaging().onMessage(async (message) => {
+  if (await NiioChat.handlePush(message.data)) return;   // shown unless that chat is on screen
+  // ...your own messages
+});
+```
+
+Taps need no code: the package opens the chat a tapped notification is for (once
+you've called `configure`, if the app starts from the tap). Don't also open it from
+`onNotificationOpenedApp` for Niio messages (`NiioChat.isNiioPush(message.data)`).
+`NiioChat.reset()` (sign-out) stops notifications to this phone for the customer.
+Android 13+ needs the notification permission (`PermissionsAndroid` /
+`messaging().requestPermission()`).
 
 ## Good to know
 

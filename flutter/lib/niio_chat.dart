@@ -44,6 +44,12 @@ enum NiioChatEventType {
 
   /// The widget page couldn't load.
   pageFailed,
+
+  /// This phone is registered with Niio for push notifications.
+  pushRegistered,
+
+  /// Registering for push notifications failed (tried again on the next configure).
+  pushRegistrationFailed,
 }
 
 /// Something that happened in the chat, for logging or analytics.
@@ -111,21 +117,47 @@ class NiioChat {
     }
   }
 
-  /// Opens the chat. [configure] first.
-  static Future<void> open() async {
+  /// Opens the chat: [chatId], or the customer's latest. [configure] first.
+  static Future<void> open({String? chatId}) async {
     if (!isSupported) {
       throw UnsupportedError('Niio chat works on Android only for now');
     }
     try {
-      await channel.invokeMethod<void>('open');
+      await channel.invokeMethod<void>('open', <String, Object?>{'chatId': chatId});
     } on PlatformException catch (e) {
       if (e.code == 'not_configured') throw StateError(e.message ?? 'Call NiioChat.configure first');
       rethrow;
     }
   }
 
-  /// Forgets the configuration and what the widget stored on the phone. Call
-  /// it when the customer signs out.
+  /// The phone's Firebase Cloud Messaging token (from `firebase_messaging`).
+  /// Pass it at start-up and on `onTokenRefresh`; it is registered with Niio
+  /// for the configured widget and customer.
+  static Future<void> setPushToken(String? token) async {
+    if (!isSupported) return;
+    await channel.invokeMethod<void>('setPushToken', <String, Object?>{'token': token});
+  }
+
+  /// Whether a Firebase message's data is a Niio reply notification.
+  static bool isNiioPush(Map<String, dynamic> data) => data['niio'] == '1';
+
+  /// A Firebase message that arrived while the app is open
+  /// (`FirebaseMessaging.onMessage`): shows it, unless its chat is on screen.
+  /// Returns false for messages that aren't Niio's, for you to handle.
+  ///
+  /// Taps need no code: the plugin opens the chat a tapped notification is
+  /// for (after [configure], if the app hasn't configured yet).
+  static Future<bool> handlePush(Map<String, dynamic> data) async {
+    if (!isSupported || !isNiioPush(data)) return false;
+    return await channel.invokeMethod<bool>('handlePush', <String, Object?>{
+          'data': data.map((key, value) => MapEntry(key, value?.toString())),
+        }) ??
+        false;
+  }
+
+  /// Forgets the configuration and what the widget stored on the phone, and
+  /// stops push notifications to this phone for the customer. Call it when
+  /// the customer signs out.
   static Future<void> reset() async {
     _tokenProvider = null;
     if (!isSupported) return;

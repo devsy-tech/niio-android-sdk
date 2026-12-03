@@ -53,7 +53,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.1.0")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.2.0")
 }
 ```
 
@@ -107,16 +107,73 @@ NiioChat.configure(context, new NiioChatConfig("YOUR_WIDGET_ID"), () -> myBacken
 NiioChat.open(context);
 ```
 
+## 5. Push notifications (optional)
+
+When support or the AI replies while the customer is out of the chat, their phone
+gets a notification; tapping it opens that chat. Niio sends it with **your app's
+Firebase project**, so your app needs Firebase Cloud Messaging (most apps already
+have it).
+
+**In the portal** (Deploy → Android → your widget → Notifications): upload your
+Firebase service-account key (Firebase console → Project settings → Service accounts
+→ Generate new private key), turn notifications on, and choose whether they show the
+message text. **Send test notification** checks it end to end.
+
+**In your app**, three hooks:
+
+```kotlin
+// 1. Give Niio the phone's Firebase token: at start-up, and when it changes.
+FirebaseMessaging.getInstance().token.addOnSuccessListener { NiioChat.setPushToken(context, it) }
+
+class MyMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) = NiioChat.setPushToken(this, token)
+
+    // 2. While the app is open, Firebase hands messages to you instead of showing
+    //    them. Niio's: shown unless that chat is on screen.
+    override fun onMessageReceived(message: RemoteMessage) {
+        if (NiioChat.handlePush(this, message.data)) return
+        // ...your own messages
+    }
+}
+
+// 3. Your launcher activity: a tapped notification opens its chat.
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    NiioChat.handleIntent(this, intent)
+}
+override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    NiioChat.handleIntent(this, intent)
+}
+```
+
+- The phone is registered for the configured widget and customer, after each
+  `configure`; `reset()` (sign-out) unregisters it, so the next customer doesn't get
+  the last one's replies.
+- A tap before `configure` (the customer isn't signed in yet) waits: the chat opens
+  when you configure.
+- Android 13+ needs the notification permission; ask for it as you do for your other
+  notifications.
+- Notifications use the channel "Support replies" (`niio_chat`). While the app is in
+  the background Firebase shows them with your default notification icon
+  (`com.google.firebase.messaging.default_notification_icon`); set
+  `NiioChat.notificationIcon` for the ones shown while it's open.
+- A later reply in the same chat replaces its notification, and opening the chat
+  clears it.
+
 ## Reference
 
 | | |
 |---|---|
 | `NiioChatConfig(deploymentId, widgetUrl, apiUrl, theme)` | `widgetUrl` defaults to `https://app.niio.ai`. `apiUrl` is only for a non-default Niio API. |
 | `NiioChat.configure(context, config, tokenProvider)` | Call again to change widget or customer. |
-| `NiioChat.open(context)` / `NiioChat.intent(context)` | The intent is for notifications, shortcuts and home-screen widgets. |
-| `NiioChat.reset()` | Forgets the configuration and the widget's stored data. |
+| `NiioChat.open(context, chatId)` / `NiioChat.intent(context, chatId)` | `chatId` is optional (the customer's latest chat). The intent is for notifications, shortcuts and home-screen widgets. |
+| `NiioChat.setPushToken(context, token)` | The phone's Firebase token. |
+| `NiioChat.handlePush(context, data)` | A Firebase message while the app is open. False if it isn't Niio's. |
+| `NiioChat.handleIntent(context, intent)` | Opens the chat a tapped notification is for. False if it isn't one. |
+| `NiioChat.reset()` | Forgets the configuration and the widget's stored data, and unregisters the phone from push notifications. |
 | `NiioChat.isConfigured` | |
-| `NiioChat.listener` | `NiioChatEvent`s on the main thread: `Opened`, `Closed`, `TokenReceived`, `TokenFailed`, `PageFailed`. |
+| `NiioChat.listener` | `NiioChatEvent`s on the main thread: `Opened`, `Closed`, `TokenReceived`, `TokenFailed`, `PageFailed`, `PushRegistered`, `PushRegistrationFailed`. |
 
 **Permissions.** The SDK adds `INTERNET`, `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to
 your manifest. The microphone is asked for only when the customer first records a voice

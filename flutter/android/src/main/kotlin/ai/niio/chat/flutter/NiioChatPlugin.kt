@@ -8,6 +8,7 @@ import ai.niio.chat.NiioChatTheme
 import ai.niio.chat.NiioTokenProvider
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -15,6 +16,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -23,10 +25,15 @@ import java.util.concurrent.TimeUnit
  * to the Niio Android SDK, asks Dart for session tokens, and sends the chat's
  * events back to Dart.
  */
-class NiioChatPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
+class NiioChatPlugin :
+    FlutterPlugin,
+    MethodChannel.MethodCallHandler,
+    ActivityAware,
+    PluginRegistry.NewIntentListener {
     private var channel: MethodChannel? = null
     private var context: Context? = null
     private var activity: Activity? = null
+    private var activityBinding: ActivityPluginBinding? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -41,19 +48,33 @@ class NiioChatPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityA
         if (current === this) current = null
     }
 
+    // A tapped reply notification opens the app's activity: open its chat
+    // (once the app has configured, if it hasn't yet). No Dart code needed.
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        attach(binding)
+        NiioChat.handleIntent(binding.activity, binding.activity.intent)
+    }
+
+    override fun onNewIntent(intent: Intent): Boolean {
+        val activity = activity ?: return false
+        return NiioChat.handleIntent(activity, intent)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() = detach()
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) = attach(binding)
+
+    override fun onDetachedFromActivity() = detach()
+
+    private fun attach(binding: ActivityPluginBinding) {
         activity = binding.activity
+        activityBinding = binding
+        binding.addOnNewIntentListener(this)
     }
 
-    override fun onDetachedFromActivityForConfigChanges() {
-        activity = null
-    }
-
-    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
-        activity = binding.activity
-    }
-
-    override fun onDetachedFromActivity() {
+    private fun detach() {
+        activityBinding?.removeOnNewIntentListener(this)
+        activityBinding = null
         activity = null
     }
 
@@ -71,13 +92,22 @@ class NiioChatPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityA
                             else -> NiioChatTheme.SYSTEM
                         },
                     )
-                    NiioChat.configure(requireNotNull(context), config, DartTokenProvider)
+                    NiioChat.configure(activity ?: requireNotNull(context), config, DartTokenProvider)
                     NiioChat.listener = NiioChatListener { event -> current?.sendEvent(event) }
                     result.success(null)
                 }
                 "open" -> {
-                    NiioChat.open(activity ?: requireNotNull(context))
+                    NiioChat.open(activity ?: requireNotNull(context), call.argument<String>("chatId"))
                     result.success(null)
+                }
+                "setPushToken" -> {
+                    NiioChat.setPushToken(requireNotNull(context), call.argument<String>("token"))
+                    result.success(null)
+                }
+                "handlePush" -> {
+                    val data = (call.argument<Map<String, Any?>>("data") ?: emptyMap())
+                        .mapValues { it.value?.toString() }
+                    result.success(NiioChat.handlePush(requireNotNull(context), data))
                 }
                 "reset" -> {
                     NiioChat.reset()
@@ -107,6 +137,11 @@ class NiioChatPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityA
                 "message" to (event.error.message ?: event.error.toString()),
             )
             is NiioChatEvent.PageFailed -> mapOf("type" to "pageFailed", "message" to event.description)
+            NiioChatEvent.PushRegistered -> mapOf("type" to "pushRegistered")
+            is NiioChatEvent.PushRegistrationFailed -> mapOf(
+                "type" to "pushRegistrationFailed",
+                "message" to (event.error.message ?: event.error.toString()),
+            )
         }
         channel?.invokeMethod("onEvent", data)
     }

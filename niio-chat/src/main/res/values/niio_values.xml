@@ -1,6 +1,9 @@
 <resources>
     <string name="niio_open_chat">Open chat</string>
     <string name="niio_chat_unavailable">Chat is unavailable right now. Please try again.</string>
+    <!-- The notification channel for replies (Settings → Apps → Notifications). -->
+    <string name="niio_notification_channel">Support replies</string>
+    <string name="niio_notification_channel_description">When support replies in your chat</string>
 
     <declare-styleable name="NiioChatButton">
         <attr name="niio_color" format="color" />

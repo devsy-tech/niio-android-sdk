@@ -23,7 +23,7 @@ dependencies:
     git:
       url: https://github.com/devsy-tech/niio-android-sdk.git
       path: flutter
-      ref: 1.1.0
+      ref: 1.2.0
 ```
 
 The SDK needs Android 8.0 or newer, so in `android/app/build.gradle` (or
@@ -66,8 +66,35 @@ Events, for logging or analytics:
 
 ```dart
 NiioChat.onEvent = (event) => debugPrint('$event');
-// event.type: opened, closed, tokenReceived, tokenFailed, pageFailed
+// event.type: opened, closed, tokenReceived, tokenFailed, pageFailed,
+//             pushRegistered, pushRegistrationFailed
 ```
+
+
+## Push notifications (optional)
+
+When support or the AI replies while the customer is out of the chat, their phone
+gets a notification; tapping it opens that chat. It needs Firebase Cloud Messaging in
+your app (`firebase_messaging`) and your Firebase key uploaded in the portal (Deploy →
+Android → your widget → Notifications), where **Send test notification** checks it.
+
+```dart
+// After NiioChat.configure:
+await NiioChat.setPushToken(await FirebaseMessaging.instance.getToken());
+FirebaseMessaging.instance.onTokenRefresh.listen(NiioChat.setPushToken);
+
+// While the app is open, Firebase hands messages to Dart instead of showing them.
+FirebaseMessaging.onMessage.listen((message) async {
+  if (await NiioChat.handlePush(message.data)) return;   // shown unless that chat is on screen
+  // ...your own messages
+});
+```
+
+Taps need no code: the plugin opens the chat a tapped notification is for (once
+you've called `configure`, if the app starts from the tap). Don't also open it from
+`onMessageOpenedApp` for Niio messages (`NiioChat.isNiioPush(message.data)`).
+`NiioChat.reset()` (sign-out) stops notifications to this phone for the customer.
+Android 13+ needs the notification permission: `FirebaseMessaging.instance.requestPermission()`.
 
 ## Good to know
 

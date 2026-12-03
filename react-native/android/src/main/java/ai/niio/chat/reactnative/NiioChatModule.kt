@@ -6,7 +6,11 @@ import ai.niio.chat.NiioChatEvent
 import ai.niio.chat.NiioChatListener
 import ai.niio.chat.NiioChatTheme
 import ai.niio.chat.NiioTokenProvider
+import android.app.Activity
+import android.content.Intent
+import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
@@ -25,17 +29,41 @@ import java.util.concurrent.TimeUnit
  * chat's events to JavaScript.
  */
 class NiioChatModule(private val reactContext: ReactApplicationContext) :
-    ReactContextBaseJavaModule(reactContext) {
+    ReactContextBaseJavaModule(reactContext),
+    ActivityEventListener,
+    LifecycleEventListener {
 
     init {
         current = this
+        reactContext.addActivityEventListener(this)
+        reactContext.addLifecycleEventListener(this)
     }
+
+    // A tapped reply notification opens the app's activity: open its chat
+    // (once the app has configured, if it hasn't yet). No JavaScript needed.
+    override fun onNewIntent(intent: Intent) {
+        val activity = reactContext.currentActivity ?: return
+        NiioChat.handleIntent(activity, intent)
+    }
+
+    override fun onHostResume() {
+        val activity = reactContext.currentActivity ?: return
+        NiioChat.handleIntent(activity, activity.intent)
+    }
+
+    override fun onHostPause() = Unit
+
+    override fun onHostDestroy() = Unit
+
+    override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) = Unit
 
     override fun getName() = NAME
 
     override fun getConstants(): Map<String, Any> = mapOf("nativeVersion" to NiioChat.VERSION)
 
     override fun invalidate() {
+        reactContext.removeActivityEventListener(this)
+        reactContext.removeLifecycleEventListener(this)
         if (current === this) current = null
         super.invalidate()
     }
@@ -53,7 +81,11 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
                     else -> NiioChatTheme.SYSTEM
                 },
             )
-            NiioChat.configure(reactContext.applicationContext, config, JsTokenProvider)
+            NiioChat.configure(
+                reactContext.currentActivity ?: reactContext.applicationContext,
+                config,
+                JsTokenProvider,
+            )
             NiioChat.listener = NiioChatListener { event -> current?.sendEvent(event) }
             promise.resolve(null)
         } catch (e: IllegalArgumentException) {
@@ -62,9 +94,9 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun open(promise: Promise) {
+    fun open(chatId: String?, promise: Promise) {
         try {
-            NiioChat.open(reactContext.currentActivity ?: reactContext.applicationContext)
+            NiioChat.open(reactContext.currentActivity ?: reactContext.applicationContext, chatId)
             promise.resolve(null)
         } catch (e: IllegalStateException) {
             promise.reject("not_configured", e.message, e)
@@ -77,6 +109,18 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
     fun reset(promise: Promise) {
         NiioChat.reset()
         promise.resolve(null)
+    }
+
+    @ReactMethod
+    fun setPushToken(token: String?, promise: Promise) {
+        NiioChat.setPushToken(reactContext.applicationContext, token)
+        promise.resolve(null)
+    }
+
+    @ReactMethod
+    fun handlePush(data: ReadableMap, promise: Promise) {
+        val map = data.toHashMap().mapValues { it.value?.toString() }
+        promise.resolve(NiioChat.handlePush(reactContext.applicationContext, map))
     }
 
     @ReactMethod
@@ -120,6 +164,11 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
             is NiioChatEvent.PageFailed -> {
                 data.putString("type", "pageFailed")
                 data.putString("message", event.description)
+            }
+            NiioChatEvent.PushRegistered -> data.putString("type", "pushRegistered")
+            is NiioChatEvent.PushRegistrationFailed -> {
+                data.putString("type", "pushRegistrationFailed")
+                data.putString("message", event.error.message ?: event.error.toString())
             }
         }
         if (reactContext.hasActiveReactInstance()) emit(EVENT, data)

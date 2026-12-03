@@ -55,9 +55,38 @@ export function createNiioChat({ native, platform, makeEmitter }) {
       }
     },
 
-    async open() {
+    async open(chatId = null) {
       if (!isSupported) throw new Error('Niio chat works on Android only for now');
-      await native.open();
+      await native.open(chatId);
+    },
+
+    /**
+     * The phone's Firebase Cloud Messaging token (@react-native-firebase/messaging
+     * getToken / onTokenRefresh). Registered with Niio for the configured
+     * widget and customer.
+     */
+    async setPushToken(token) {
+      if (!isSupported) return;
+      await native.setPushToken(token ?? null);
+    },
+
+    /** Whether a Firebase message's data is a Niio reply notification. */
+    isNiioPush(data) {
+      return !!data && data.niio === '1';
+    },
+
+    /**
+     * A Firebase message that arrived while the app is open (onMessage): shows
+     * it, unless its chat is on screen. Resolves false for messages that
+     * aren't Niio's. Taps need no code: the package opens the chat.
+     */
+    async handlePush(data) {
+      if (!isSupported || !data || data.niio !== '1') return false;
+      const strings = {};
+      for (const [key, value] of Object.entries(data)) {
+        if (value != null) strings[key] = String(value);
+      }
+      return native.handlePush(strings);
     },
 
     async reset() {

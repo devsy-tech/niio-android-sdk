@@ -11,7 +11,9 @@ function fakeNative() {
     calls: [],
     answers: [],
     configure: async (o) => native.calls.push(['configure', o]),
-    open: async () => native.calls.push(['open']),
+    open: async (chatId) => native.calls.push(['open', chatId]),
+    setPushToken: async (t) => native.calls.push(['setPushToken', t]),
+    handlePush: async (d) => { native.calls.push(['handlePush', d]); return true; },
     reset: async () => native.calls.push(['reset']),
     isConfigured: async () => true,
     provideToken: (id, token, error) => native.answers.push({ id, token, error }),
@@ -86,4 +88,19 @@ test('on iOS nothing reaches native code and open() says why', async () => {
   assert.equal(await chat.isConfigured(), false);
   await assert.rejects(chat.open(), /Android only/);
   assert.deepEqual(native.calls, []);
+});
+
+test('push: token and Niio messages go to Android, others do not', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'android', makeEmitter });
+  await chat.setPushToken('fcm');
+  assert.equal(await chat.handlePush({ from: 'another sdk' }), false);
+  assert.equal(chat.isNiioPush({ niio: '1' }), true);
+  assert.equal(await chat.handlePush({ niio: '1', niioChatId: 'c1', n: 2 }), true);
+  await chat.open('c1');
+  assert.deepEqual(native.calls, [
+    ['setPushToken', 'fcm'],
+    ['handlePush', { niio: '1', niioChatId: 'c1', n: '2' }],
+    ['open', 'c1'],
+  ]);
 });

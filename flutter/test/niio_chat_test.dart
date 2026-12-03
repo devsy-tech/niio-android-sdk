@@ -24,7 +24,10 @@ void main() {
           return true;
         case 'open':
         case 'reset':
+        case 'setPushToken':
           return null;
+        case 'handlePush':
+          return true;
       }
       return null;
     });
@@ -110,7 +113,24 @@ void main() {
 
   test('open and isConfigured go to Android', () async {
     await NiioChat.open();
+    await NiioChat.open(chatId: 'chat-1');
     expect(await NiioChat.isConfigured, isTrue);
-    expect(calls.map((c) => c.method), ['open', 'isConfigured']);
+    expect(calls.map((c) => c.method), ['open', 'open', 'isConfigured']);
+    expect(calls[1].arguments, {'chatId': 'chat-1'});
+  });
+
+  test('the Firebase token goes to Android', () async {
+    await NiioChat.setPushToken('fcm-token');
+    expect(calls.single.method, 'setPushToken');
+    expect(calls.single.arguments, {'token': 'fcm-token'});
+  });
+
+  test('only Niio messages are handed to Android, as strings', () async {
+    expect(await NiioChat.handlePush({'other': 'app'}), isFalse);
+    expect(calls, isEmpty);
+    expect(await NiioChat.handlePush({'niio': '1', 'niioChatId': 'c1', 'n': 2}), isTrue);
+    expect(calls.single.arguments, {
+      'data': {'niio': '1', 'niioChatId': 'c1', 'n': '2'},
+    });
   });
 }

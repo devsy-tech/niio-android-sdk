@@ -26,7 +26,14 @@ export interface NiioChatConfigureOptions {
 }
 
 export interface NiioChatEvent {
-  type: 'opened' | 'closed' | 'tokenReceived' | 'tokenFailed' | 'pageFailed';
+  type:
+    | 'opened'
+    | 'closed'
+    | 'tokenReceived'
+    | 'tokenFailed'
+    | 'pageFailed'
+    | 'pushRegistered'
+    | 'pushRegistrationFailed';
   /** For token events: a refresh rather than the first token. */
   refresh?: boolean;
   /** For failures: what went wrong. */
@@ -40,8 +47,18 @@ export interface NiioChatApi {
   readonly nativeVersion: string | null;
   /** Call once the customer is signed in, and again to change widget or customer. */
   configure(options: NiioChatConfigureOptions): Promise<void>;
-  /** Opens the chat. Configure first. */
-  open(): Promise<void>;
+  /** Opens the chat: chatId, or the customer's latest. Configure first. */
+  open(chatId?: string | null): Promise<void>;
+  /** The phone's Firebase token; registered with Niio for the configured widget and customer. */
+  setPushToken(token: string | null | undefined): Promise<void>;
+  /** Whether a Firebase message's data is a Niio reply notification. */
+  isNiioPush(data: Record<string, unknown> | null | undefined): boolean;
+  /**
+   * A Firebase message that arrived while the app is open: shows it unless its
+   * chat is on screen. Resolves false for messages that aren't Niio's.
+   * Taps need no code.
+   */
+  handlePush(data: Record<string, unknown> | null | undefined): Promise<boolean>;
   /** Forgets the configuration and the widget's stored data. Call on sign-out. */
   reset(): Promise<void>;
   isConfigured(): Promise<boolean>;

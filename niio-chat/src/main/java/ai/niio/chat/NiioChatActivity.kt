@@ -42,6 +42,8 @@ class NiioChatActivity : Activity() {
     private lateinit var tokenProvider: NiioTokenProvider
     private lateinit var web: WebView
     private var currentToken: String? = null
+    /** The chat the page shows (it says so with "niio-widget-chat"). */
+    @Volatile private var chatId: String? = null
     private var pendingMic: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     @Volatile private var refreshing = false
@@ -80,18 +82,43 @@ class NiioChatActivity : Activity() {
         drawBehindSystemBars(root, dark)
 
         NiioChat.emit(NiioChatEvent.Opened)
+        chatId = intent.getStringExtra(EXTRA_CHAT_ID)
         fetchToken(refresh = false) { token ->
             currentToken = token
-            web.loadUrl(widgetUrl(token))
+            web.loadUrl(widgetUrl(token, chatId))
         }
     }
 
-    private fun widgetUrl(token: String): String =
+    /** A notification for another chat while this screen is open: show that chat. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val requested = intent.getStringExtra(EXTRA_CHAT_ID) ?: return
+        if (requested == chatId || !::web.isInitialized) return
+        chatId = requested
+        currentToken?.let { web.loadUrl(widgetUrl(it, requested)) }
+        NiioPush.cancel(this, requested)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::config.isInitialized) return
+        showing = this
+        NiioPush.cancel(this, chatId)
+    }
+
+    override fun onPause() {
+        if (showing === this) showing = null
+        super.onPause()
+    }
+
+    private fun widgetUrl(token: String, chat: String? = null): String =
         Uri.parse("${config.widgetUrl}/widget").buildUpon()
             .appendQueryParameter("token", token)
             .appendQueryParameter("deployment", config.deploymentId)
             .appendQueryParameter("theme", config.theme.value)
             .apply { config.apiUrl?.let { appendQueryParameter("apiUrl", it) } }
+            .apply { chat?.let { appendQueryParameter("chat", it) } }
             .build().toString()
 
     private fun isDark(): Boolean = when (config.theme) {
@@ -184,6 +211,12 @@ class NiioChatActivity : Activity() {
         @JavascriptInterface
         fun close() {
             runOnUiThread { finish() }
+        }
+
+        @JavascriptInterface
+        fun chatChanged(id: String?) {
+            chatId = id?.takeIf { it.isNotBlank() }
+            runOnUiThread { NiioPush.cancel(this@NiioChatActivity, chatId) }
         }
     }
 
@@ -289,6 +322,21 @@ class NiioChatActivity : Activity() {
     }
 
     companion object {
+        internal const val EXTRA_CHAT_ID = "ai.niio.chat.CHAT_ID"
+
+        /** The chat screen while it is in front. */
+        @Volatile private var showing: NiioChatActivity? = null
+
+        /**
+         * Whether the customer is looking at [chatId] now (any chat, if the
+         * page hasn't said which yet or the message names none).
+         */
+        internal fun isShowing(chatId: String?): Boolean {
+            val screen = showing ?: return false
+            val onScreen = screen.chatId
+            return chatId == null || onScreen == null || onScreen == chatId
+        }
+
         private const val TAG = "NiioChat"
         private const val REQ_MIC = 0x4e01
         private const val REQ_FILE = 0x4e02
@@ -302,6 +350,7 @@ class NiioChatActivity : Activity() {
                 var type = e.data && e.data.type;
                 if (type === 'niio-widget-token-request') NiioAndroid.requestToken();
                 else if (type === 'niio-widget-close') NiioAndroid.close();
+                else if (type === 'niio-widget-chat') NiioAndroid.chatChanged(String(e.data.chatId || ''));
               });
             })();
         """.trimIndent()

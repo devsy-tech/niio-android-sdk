@@ -73,4 +73,10 @@ sealed class NiioChatEvent {
 
     /** The widget page couldn't load. */
     data class PageFailed(val description: String) : NiioChatEvent()
+
+    /** This phone is registered with Niio for push notifications. */
+    object PushRegistered : NiioChatEvent()
+
+    /** Registering for push notifications failed (it is tried again on the next configure). */
+    data class PushRegistrationFailed(val error: Throwable) : NiioChatEvent()
 }
