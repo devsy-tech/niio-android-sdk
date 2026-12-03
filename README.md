@@ -149,7 +149,8 @@ override fun onNewIntent(intent: Intent) {
 
 - The phone is registered for the configured widget and customer, after each
   `configure`; `reset()` (sign-out) unregisters it, so the next customer doesn't get
-  the last one's replies.
+  the last one's replies. Call `reset()` before your app forgets the customer's
+  login, so your token provider can still answer.
 - A tap before `configure` (the customer isn't signed in yet) waits: the chat opens
   when you configure.
 - Android 13+ needs the notification permission; ask for it as you do for your other

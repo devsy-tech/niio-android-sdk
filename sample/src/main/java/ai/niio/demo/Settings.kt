@@ -55,12 +55,14 @@ class Settings(context: Context) {
 
     /** Back to "not set up": forgets the token and API key, keeps the URLs. */
     fun disconnect() {
+        // Sign the SDK out first, while it can still get a token to unregister
+        // this phone from push notifications.
+        NiioChat.reset()
         prefs.edit()
             .putBoolean("connected", false)
             .remove("pastedToken")
             .remove("apiKey")
             .apply()
-        NiioChat.reset()
     }
 
     /**

@@ -41,6 +41,13 @@ internal object NiioPush {
     /** What was last registered this process: token|widget|customer. */
     @Volatile private var registered: String? = null
 
+    /**
+     * The session token last used to register. Signing out unregisters with a
+     * fresh token from the app, or with this one if the app has already
+     * forgotten the customer and can't give one.
+     */
+    @Volatile private var lastSession: String? = null
+
     /** A chat a tap asked for before the app had configured the SDK. */
     @Volatile var pendingChatId: String? = null
 
@@ -79,6 +86,7 @@ internal object NiioPush {
         thread(name = "niio-push") {
             try {
                 val session = provider.fetchToken().trim()
+                lastSession = session
                 val key = "$fcmToken|${config.deploymentId}|${customerOf(session)}"
                 if (key == registered) return@thread
                 post(config, session, "/v1/web-deployments/push-devices/", JSONObject()
@@ -96,13 +104,24 @@ internal object NiioPush {
     fun unregisterAsync(context: Context, config: NiioChatConfig, provider: NiioTokenProvider) {
         val fcmToken = storedToken(context) ?: return
         registered = null
+        val cached = lastSession
+        lastSession = null
         thread(name = "niio-push") {
-            try {
-                val session = provider.fetchToken().trim()
-                post(config, session, "/v1/web-deployments/push-devices/remove/", JSONObject().put("token", fcmToken))
+            val fresh = try {
+                provider.fetchToken().trim()
             } catch (e: Exception) {
-                Log.w(TAG, "Couldn't unregister from push notifications", e)
+                null
             }
+            var failure: Exception? = null
+            for (session in listOfNotNull(fresh, cached).filter { it.isNotEmpty() }.distinct()) {
+                try {
+                    post(config, session, "/v1/web-deployments/push-devices/remove/", JSONObject().put("token", fcmToken))
+                    return@thread
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+            Log.w(TAG, "Couldn't unregister from push notifications", failure)
         }
     }
 
