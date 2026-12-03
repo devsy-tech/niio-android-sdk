@@ -115,6 +115,8 @@ fun describe(event: NiioChatEvent): String = when (event) {
     is NiioChatEvent.TokenFailed ->
         "${if (event.refresh) "Token refresh" else "Token"} failed: ${event.error.message}"
     is NiioChatEvent.PageFailed -> "Page failed: ${event.description}"
+    NiioChatEvent.PushRegistered -> "Registered for push notifications"
+    is NiioChatEvent.PushRegistrationFailed -> "Push registration failed: ${event.error.message}"
 }
 
 /** The event log shown on the settings screen (and in Logcat, tag NiioDemo). */
