@@ -1,0 +1,116 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:niio_chat/niio_chat.dart';
+
+const _widgetId = '3f1c2b9e-8a7d-4c21-9b0e-5d6f7a8b9c0d';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final calls = <MethodCall>[];
+
+  setUp(() {
+    calls.clear();
+    messenger.setMockMethodCallHandler(NiioChat.channel, (call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'configure':
+          final id = (call.arguments as Map)['deploymentId'] as String;
+          if (id.length != 36) {
+            throw PlatformException(code: 'invalid_config', message: 'deploymentId must be a UUID');
+          }
+          return null;
+        case 'isConfigured':
+          return true;
+        case 'open':
+        case 'reset':
+          return null;
+      }
+      return null;
+    });
+  });
+
+  tearDown(() {
+    messenger.setMockMethodCallHandler(NiioChat.channel, null);
+    NiioChat.onEvent = null;
+  });
+
+  /// Sends a call from "Android" to Dart, the way the plugin does.
+  Future<Object?> fromAndroid(String method, [Object? args]) async {
+    const codec = StandardMethodCodec();
+    ByteData? reply;
+    await messenger.handlePlatformMessage(
+      NiioChat.channel.name,
+      codec.encodeMethodCall(MethodCall(method, args)),
+      (data) => reply = data,
+    );
+    return codec.decodeEnvelope(reply!);
+  }
+
+  test('configure sends the widget settings to Android', () async {
+    await NiioChat.configure(
+      deploymentId: _widgetId,
+      tokenProvider: () async => 'tok',
+      apiUrl: 'https://api.example.test',
+      theme: NiioChatTheme.dark,
+    );
+    expect(calls.single.method, 'configure');
+    expect(calls.single.arguments, {
+      'deploymentId': _widgetId,
+      'widgetUrl': 'https://app.niio.ai',
+      'apiUrl': 'https://api.example.test',
+      'theme': 'dark',
+    });
+  });
+
+  test('a bad widget id is an ArgumentError', () async {
+    expect(
+      () => NiioChat.configure(deploymentId: 'nope', tokenProvider: () async => 'tok'),
+      throwsArgumentError,
+    );
+  });
+
+  test('Android gets tokens from the Dart token provider', () async {
+    var asked = 0;
+    await NiioChat.configure(
+      deploymentId: _widgetId,
+      tokenProvider: () async => 'token-${++asked}',
+    );
+    expect(await fromAndroid('fetchToken'), 'token-1');
+    expect(await fromAndroid('fetchToken'), 'token-2');
+  });
+
+  test('a failing token provider becomes an error for Android', () async {
+    await NiioChat.configure(
+      deploymentId: _widgetId,
+      tokenProvider: () async => throw Exception('server down'),
+    );
+    expect(
+      () => fromAndroid('fetchToken'),
+      throwsA(isA<PlatformException>().having((e) => e.message, 'message', contains('server down'))),
+    );
+  });
+
+  test('after reset Android gets no token', () async {
+    await NiioChat.configure(deploymentId: _widgetId, tokenProvider: () async => 'tok');
+    await NiioChat.reset();
+    expect(() => fromAndroid('fetchToken'), throwsA(isA<PlatformException>()));
+  });
+
+  test('chat events reach onEvent', () async {
+    await NiioChat.configure(deploymentId: _widgetId, tokenProvider: () async => 'tok');
+    final events = <NiioChatEvent>[];
+    NiioChat.onEvent = events.add;
+    await fromAndroid('onEvent', {'type': 'opened'});
+    await fromAndroid('onEvent', {'type': 'tokenFailed', 'refresh': true, 'message': 'boom'});
+    expect(events.map((e) => e.type), [NiioChatEventType.opened, NiioChatEventType.tokenFailed]);
+    expect(events.last.refresh, isTrue);
+    expect(events.last.message, 'boom');
+  });
+
+  test('open and isConfigured go to Android', () async {
+    await NiioChat.open();
+    expect(await NiioChat.isConfigured, isTrue);
+    expect(calls.map((c) => c.method), ['open', 'isConfigured']);
+  });
+}

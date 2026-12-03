@@ -1,8 +1,9 @@
 name: Release
 
-# Tag a version (git tag 1.0.1 && git push origin 1.0.1): JitPack serves that
-# tag as com.github.devsy-tech:niio-android-sdk:1.0.1, and this attaches the
-# demo app to a GitHub release, where the portal's "Get the demo app" links.
+# Tag a version (git tag 1.1.1 && git push origin 1.1.1). JitPack serves that
+# tag as com.github.devsy-tech:niio-android-sdk:1.1.1; Flutter apps install the
+# plugin from the tag; and this makes a GitHub release with the demo app (where
+# the portal's "Get the demo app" links) and the React Native package.
 on:
   push:
     tags: ["*.*.*"]
@@ -21,13 +22,25 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Versions match the tag
+        run: scripts/check-versions.sh "${{ github.ref_name }}"
 
       - name: Build the demo app
         run: |
           ./gradlew :sample:assembleDebug -PsdkVersion=${{ github.ref_name }} --console=plain
           cp sample/build/outputs/apk/debug/sample-debug.apk niio-demo-mart-${{ github.ref_name }}.apk
 
+      - name: Pack the React Native package
+        working-directory: react-native
+        run: npm pack
+
       - uses: softprops/action-gh-release@v2
         with:
-          files: niio-demo-mart-${{ github.ref_name }}.apk
+          files: |
+            niio-demo-mart-${{ github.ref_name }}.apk
+            react-native/react-native-niio-chat-${{ github.ref_name }}.tgz
           generate_release_notes: true

@@ -1,0 +1,17 @@
+.dart_tool/
+.packages
+build/
+pubspec.lock
+.flutter-plugins
+.flutter-plugins-dependencies
+# example/android, example/ios ... come from `flutter create .`
+example/android/
+example/ios/
+example/web/
+example/linux/
+example/macos/
+example/windows/
+example/test/
+example/*.iml
+example/.metadata
+example/analysis_options.yaml

@@ -1,0 +1,16 @@
+name: niio_chat_example
+description: Tries the niio_chat plugin with a widget link from the Niio portal.
+version: 1.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  niio_chat:
+    path: ../
+
+flutter:
+  uses-material-design: true

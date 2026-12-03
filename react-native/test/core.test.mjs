@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { createNiioChat } from '../src/core.js';
+
+const WIDGET = '3f1c2b9e-8a7d-4c21-9b0e-5d6f7a8b9c0d';
+
+function fakeNative() {
+  const listeners = {};
+  const native = {
+    calls: [],
+    answers: [],
+    configure: async (o) => native.calls.push(['configure', o]),
+    open: async () => native.calls.push(['open']),
+    reset: async () => native.calls.push(['reset']),
+    isConfigured: async () => true,
+    provideToken: (id, token, error) => native.answers.push({ id, token, error }),
+    getConstants: () => ({ nativeVersion: '1.1.0' }),
+    // What the Kotlin module does: send an event to JavaScript.
+    send: async (name, data) => {
+      await Promise.all((listeners[name] || []).map((l) => l(data)));
+    },
+  };
+  const makeEmitter = () => ({
+    addListener: (name, l) => (listeners[name] ||= []).push(l),
+  });
+  return { native, makeEmitter };
+}
+
+test('configure passes the settings to Android', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'android', makeEmitter });
+  await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => 't', theme: 'dark' });
+  assert.deepEqual(native.calls, [
+    ['configure', { deploymentId: WIDGET, widgetUrl: 'https://app.niio.ai', apiUrl: null, theme: 'dark' }],
+  ]);
+  assert.equal(chat.nativeVersion, '1.1.0');
+});
+
+test('token requests are answered from the token provider', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'android', makeEmitter });
+  let n = 0;
+  await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => `tok-${++n}` });
+  await native.send('NiioChatTokenRequest', { requestId: 'a' });
+  await native.send('NiioChatTokenRequest', { requestId: 'b' });
+  assert.deepEqual(native.answers, [
+    { id: 'a', token: 'tok-1', error: null },
+    { id: 'b', token: 'tok-2', error: null },
+  ]);
+});
+
+test('a failing or empty token provider answers with an error', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'android', makeEmitter });
+  await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => { throw new Error('server down'); } });
+  await native.send('NiioChatTokenRequest', { requestId: 'a' });
+  await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => '  ' });
+  await native.send('NiioChatTokenRequest', { requestId: 'b' });
+  await chat.reset();
+  await native.send('NiioChatTokenRequest', { requestId: 'c' });
+  assert.deepEqual(native.answers.map((a) => [a.id, a.token, a.error]), [
+    ['a', null, 'server down'],
+    ['b', null, 'The token provider returned no token'],
+    ['c', null, 'Call NiioChat.configure first'],
+  ]);
+});
+
+test('chat events reach onEvent until unsubscribed', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'android', makeEmitter });
+  const seen = [];
+  const stop = chat.onEvent((e) => seen.push(e.type));
+  await native.send('NiioChatEvent', { type: 'opened' });
+  stop();
+  await native.send('NiioChatEvent', { type: 'closed' });
+  assert.deepEqual(seen, ['opened']);
+});
+
+test('on iOS nothing reaches native code and open() says why', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'ios', makeEmitter });
+  assert.equal(chat.isSupported, false);
+  await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => 't' });
+  await chat.reset();
+  assert.equal(await chat.isConfigured(), false);
+  await assert.rejects(chat.open(), /Android only/);
+  assert.deepEqual(native.calls, []);
+});

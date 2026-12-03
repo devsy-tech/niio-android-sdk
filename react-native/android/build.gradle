@@ -1,0 +1,45 @@
+// Wraps the Niio Android SDK (com.github.devsy-tech:niio-android-sdk), which is on JitPack.
+def niioSdkVersion = "1.1.0"
+
+def safeExtGet(prop, fallback) {
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+
+// The app resolves this library's dependencies, so it needs JitPack too. Add it
+// for the app, so developers don't have to (they can also add it themselves).
+rootProject.allprojects {
+    repositories {
+        maven { url "https://jitpack.io" }
+    }
+}
+
+android {
+    namespace "ai.niio.chat.reactnative"
+    compileSdk safeExtGet("compileSdkVersion", 35)
+
+    defaultConfig {
+        minSdk 26
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+    maven { url "https://jitpack.io" }
+}
+
+dependencies {
+    implementation "com.facebook.react:react-android"
+    implementation "com.github.devsy-tech:niio-android-sdk:$niioSdkVersion"
+}

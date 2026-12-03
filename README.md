@@ -8,6 +8,8 @@ an app update.
 - Android 8.0 (API 26) or newer
 - No dependencies beyond the Android framework
 - Streaming replies, voice notes, voice calls, attachments, chat history, light and dark themes
+- **Flutter** and **React Native** apps: see [flutter/](flutter/README.md) and
+  [react-native/](react-native/README.md) (Android only for now)
 
 ## 1. Create an Android widget
 
@@ -51,7 +53,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.0.0")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.1.0")
 }
 ```
 
@@ -148,6 +150,11 @@ To try a widget: tap **Chat with us**, then **Scan QR**, and scan the QR code fr
 ./gradlew :niio-chat:assembleRelease :sample:assembleDebug
 ```
 
-To release a version, push a tag: `git tag 1.0.1 && git push origin 1.0.1`. JitPack
-serves it as `com.github.devsy-tech:niio-android-sdk:1.0.1`, and the Release workflow
-attaches the demo APK to a GitHub release.
+The Android SDK, the Flutter plugin and the React Native package share one version.
+To release one, set it in `gradle.properties`, `flutter/pubspec.yaml`,
+`flutter/android/build.gradle`, `react-native/package.json` and
+`react-native/android/build.gradle` (`scripts/check-versions.sh` checks them), then
+push a tag: `git tag 1.1.1 && git push origin 1.1.1`. JitPack serves it as
+`com.github.devsy-tech:niio-android-sdk:1.1.1`, Flutter apps install the plugin from
+the tag, and the Release workflow makes a GitHub release with the demo APK and the
+React Native package.

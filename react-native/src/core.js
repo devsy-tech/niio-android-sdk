@@ -1,0 +1,87 @@
+// The platform-independent part, kept apart from 'react-native' so it can be
+// tested with plain Node.
+export const DEFAULT_WIDGET_URL = 'https://app.niio.ai';
+const TOKEN_REQUEST = 'NiioChatTokenRequest';
+const EVENT = 'NiioChatEvent';
+
+export function createNiioChat({ native, platform, makeEmitter }) {
+  const isSupported = platform === 'android' && native != null;
+  let tokenProvider = null;
+  let eventListener = null;
+  let emitter = null;
+
+  function listen() {
+    if (emitter) return;
+    emitter = makeEmitter(native);
+    emitter.addListener(TOKEN_REQUEST, async ({ requestId }) => {
+      const provider = tokenProvider;
+      if (!provider) {
+        native.provideToken(requestId, null, 'Call NiioChat.configure first');
+        return;
+      }
+      try {
+        const token = await provider();
+        if (typeof token !== 'string' || !token.trim()) {
+          native.provideToken(requestId, null, 'The token provider returned no token');
+        } else {
+          native.provideToken(requestId, token, null);
+        }
+      } catch (e) {
+        native.provideToken(requestId, null, String((e && e.message) || e));
+      }
+    });
+    emitter.addListener(EVENT, (event) => {
+      if (eventListener) eventListener(event);
+    });
+  }
+
+  return {
+    /** Whether Niio chat works here (Android for now). */
+    isSupported,
+
+    /** The version of the Niio Android SDK underneath, or null. */
+    nativeVersion: isSupported ? (native.getConstants?.().nativeVersion ?? native.nativeVersion ?? null) : null,
+
+    async configure({ deploymentId, tokenProvider: provider, widgetUrl = DEFAULT_WIDGET_URL, apiUrl = null, theme = 'system' }) {
+      if (typeof provider !== 'function') throw new TypeError('tokenProvider must be a function');
+      if (!isSupported) return;
+      listen();
+      tokenProvider = provider;
+      try {
+        await native.configure({ deploymentId, widgetUrl, apiUrl, theme });
+      } catch (e) {
+        tokenProvider = null;
+        throw e;
+      }
+    },
+
+    async open() {
+      if (!isSupported) throw new Error('Niio chat works on Android only for now');
+      await native.open();
+    },
+
+    async reset() {
+      tokenProvider = null;
+      if (!isSupported) return;
+      await native.reset();
+    },
+
+    async isConfigured() {
+      if (!isSupported) return false;
+      return native.isConfigured();
+    },
+
+    /**
+     * Hears what happens in the chat: { type: 'opened' | 'closed' |
+     * 'tokenReceived' | 'tokenFailed' | 'pageFailed', refresh?, message? }.
+     * Returns a function that stops listening.
+     */
+    onEvent(listener) {
+      if (isSupported) listen();
+      eventListener = listener;
+      return () => {
+        if (eventListener === listener) eventListener = null;
+      };
+    },
+  };
+}

@@ -1,0 +1,29 @@
+{
+  "name": "react-native-niio-chat",
+  "version": "1.1.0",
+  "description": "Niio chat support (your Niio chat agent) inside React Native apps. Android for now; iOS is coming.",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "react-native": "src/index.js",
+  "files": [
+    "src",
+    "android/build.gradle",
+    "android/src",
+    "react-native.config.js",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/core.test.mjs"
+  },
+  "keywords": ["react-native", "niio", "chat", "support", "android"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/devsy-tech/niio-android-sdk.git",
+    "directory": "react-native"
+  },
+  "homepage": "https://github.com/devsy-tech/niio-android-sdk/tree/main/react-native",
+  "license": "UNLICENSED",
+  "peerDependencies": {
+    "react-native": ">=0.71.0"
+  }
+}

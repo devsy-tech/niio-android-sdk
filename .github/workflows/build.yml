@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -17,6 +17,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Versions match
+        run: scripts/check-versions.sh
 
       # The library, the way JitPack builds it, and the demo app.
       - name: Build
@@ -31,4 +34,91 @@ jobs:
         with:
           name: niio-chat-aar
           path: niio-chat/build/outputs/aar/niio-chat-release.aar
+          retention-days: 14
+
+  # The wrappers build against this commit's SDK (published to Maven Local),
+  # not the one on JitPack, which only has tagged versions.
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Publish the SDK to Maven Local
+        run: ./gradlew :niio-chat:publishReleasePublicationToMavenLocal --console=plain
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Test the plugin
+        working-directory: flutter
+        run: |
+          flutter --version
+          flutter pub get
+          flutter analyze lib test
+          flutter test
+
+      - name: Build the example app
+        working-directory: flutter/example
+        run: |
+          flutter create --platforms=android --org ai.niio.example --project-name niio_chat_example .
+          sed -i -E 's/flutter\.minSdkVersion/26/' android/app/build.gradle*
+          for f in android/build.gradle*; do printf '\nallprojects { repositories { mavenLocal() } }\n' >> "$f"; done
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niio-flutter-example-apk
+          path: flutter/example/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+  react-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Publish the SDK to Maven Local
+        run: ./gradlew :niio-chat:publishReleasePublicationToMavenLocal --console=plain
+
+      - name: Test and pack the package
+        working-directory: react-native
+        run: |
+          npm test
+          npm pack
+
+      - name: Build the example app
+        run: |
+          app="$RUNNER_TEMP/NiioExample"
+          npx --yes @react-native-community/cli@latest init NiioExample --directory "$app" --skip-git-init --install-pods false --pm npm
+          cd "$app"
+          npm install "$GITHUB_WORKSPACE"/react-native/react-native-niio-chat-*.tgz
+          cp "$GITHUB_WORKSPACE/react-native/example/App.tsx" App.tsx
+          sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/build.gradle
+          printf '\nallprojects { repositories { mavenLocal() } }\n' >> android/build.gradle
+          cd android
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/niio-react-native-example.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niio-react-native-example-apk
+          path: niio-react-native-example.apk
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: react-native-niio-chat-tgz
+          path: react-native/react-native-niio-chat-*.tgz
           retention-days: 14
