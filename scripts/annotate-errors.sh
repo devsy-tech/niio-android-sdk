@@ -7,7 +7,7 @@ log="$(mktemp)"
 "$@" 2>&1 | tee "$log"
 status=$?
 if [ "$status" -ne 0 ]; then
-  grep -E '^e: |error:|Error:|What went wrong|FAILURE|Unresolved reference|Missing class' -A2 "$log" \
+  grep -E '^e: |error:|Error:|ERR!|What went wrong|FAILURE|Unresolved reference|Missing class|Could not' -A2 "$log" \
     | grep -v '^--$' | head -40 \
     | while IFS= read -r line; do
         line="${line//'%'/'%25'}"

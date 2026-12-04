@@ -112,14 +112,14 @@ jobs:
       - name: Build the example app
         run: |
           app="$RUNNER_TEMP/NiioExample"
-          npx --yes @react-native-community/cli@latest init NiioExample --directory "$app" --skip-git-init --install-pods false --pm npm
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh npx --yes @react-native-community/cli@latest init NiioExample --directory "$app" --skip-git-init --install-pods false --pm npm
           cd "$app"
-          npm install "$GITHUB_WORKSPACE"/react-native/react-native-niio-chat-*.tgz
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh npm install "$GITHUB_WORKSPACE"/react-native/react-native-niio-chat-*.tgz
           cp "$GITHUB_WORKSPACE/react-native/example/App.tsx" App.tsx
           sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/build.gradle
           printf '\nallprojects { repositories { mavenLocal() } }\n' >> android/build.gradle
           cd android
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/niio-react-native-example.apk"
 
       - uses: actions/upload-artifact@v4
