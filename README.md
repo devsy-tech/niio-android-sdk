@@ -53,7 +53,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.2.0")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.2.1")
 }
 ```
 

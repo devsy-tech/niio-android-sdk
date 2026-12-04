@@ -1,6 +1,6 @@
 {
   "name": "react-native-niio-chat",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Niio chat support (your Niio chat agent) inside React Native apps. Android for now; iOS is coming.",
   "main": "src/index.js",
   "types": "src/index.d.ts",
