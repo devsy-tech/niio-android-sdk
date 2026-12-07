@@ -8,9 +8,9 @@
 /// await NiioChat.open();
 /// ```
 ///
-/// Android only for now: check [NiioChat.isSupported] before showing a chat
-/// button. Elsewhere [NiioChat.configure] and [NiioChat.reset] do nothing and
-/// [NiioChat.open] throws [UnsupportedError].
+/// Android and iOS: check [NiioChat.isSupported] before showing a chat
+/// button. Elsewhere (web, desktop) [NiioChat.configure] and [NiioChat.reset]
+/// do nothing and [NiioChat.open] throws [UnsupportedError].
 library niio_chat;
 
 import 'dart:async';
@@ -84,15 +84,18 @@ class NiioChat {
   /// Hears what happens in the chat.
   static void Function(NiioChatEvent event)? onEvent;
 
-  /// Whether Niio chat works on this platform (Android for now).
+  /// Whether Niio chat works on this platform (Android and iOS).
   static bool get isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   /// Sets the widget and how to get tokens. Call it once the customer is
   /// signed in, and again to change widget or customer.
   ///
-  /// [deploymentId] is the Android widget's id from the Niio portal
-  /// (Deploy → Android). Throws an [ArgumentError] for a bad id or URL.
+  /// [deploymentId] is the widget's id from the Niio portal: an Android widget
+  /// (Deploy → Android) on Android, an iOS widget (Deploy → iOS) on iOS. Pick
+  /// it with `defaultTargetPlatform`. Throws an [ArgumentError] for a bad id or URL.
   static Future<void> configure({
     required String deploymentId,
     required NiioTokenProvider tokenProvider,
@@ -120,7 +123,7 @@ class NiioChat {
   /// Opens the chat: [chatId], or the customer's latest. [configure] first.
   static Future<void> open({String? chatId}) async {
     if (!isSupported) {
-      throw UnsupportedError('Niio chat works on Android only for now');
+      throw UnsupportedError('Niio chat works on Android and iOS only');
     }
     try {
       await channel.invokeMethod<void>('open', <String, Object?>{'chatId': chatId});
@@ -132,7 +135,8 @@ class NiioChat {
 
   /// The phone's Firebase Cloud Messaging token (from `firebase_messaging`).
   /// Pass it at start-up and on `onTokenRefresh`; it is registered with Niio
-  /// for the configured widget and customer.
+  /// for the configured widget and customer. Android only for now: on iOS
+  /// push notifications come in a later version, and this does nothing.
   static Future<void> setPushToken(String? token) async {
     if (!isSupported) return;
     await channel.invokeMethod<void>('setPushToken', <String, Object?>{'token': token});
@@ -170,7 +174,7 @@ class NiioChat {
     return await channel.invokeMethod<bool>('isConfigured') ?? false;
   }
 
-  /// The version of the Niio Android SDK underneath.
+  /// The version of the Niio Android or iOS SDK underneath.
   static Future<String?> get nativeVersion async {
     if (!isSupported) return null;
     return channel.invokeMethod<String>('version');

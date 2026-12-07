@@ -79,15 +79,33 @@ test('chat events reach onEvent until unsubscribed', async () => {
   assert.deepEqual(seen, ['opened']);
 });
 
-test('on iOS nothing reaches native code and open() says why', async () => {
+test('on iOS it works like Android', async () => {
   const { native, makeEmitter } = fakeNative();
   const chat = createNiioChat({ native, platform: 'ios', makeEmitter });
+  assert.equal(chat.isSupported, true);
+  await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => 't' });
+  await chat.open('chat-1');
+  assert.deepEqual(native.calls.map((c) => c[0]), ['configure', 'open']);
+});
+
+test('elsewhere nothing reaches native code and open() says why', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'web', makeEmitter });
   assert.equal(chat.isSupported, false);
   await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => 't' });
   await chat.reset();
   assert.equal(await chat.isConfigured(), false);
-  await assert.rejects(chat.open(), /Android only/);
+  assert.equal(await chat.nativeVersionAsync(), null);
+  await assert.rejects(chat.open(), /Android and iOS only/);
   assert.deepEqual(native.calls, []);
+});
+
+test('the native version: iOS asks, Android has it as a constant', async () => {
+  const ios = fakeNative();
+  ios.native.version = async () => '1.0.0';
+  assert.equal(await createNiioChat({ native: ios.native, platform: 'ios', makeEmitter: ios.makeEmitter }).nativeVersionAsync(), '1.0.0');
+  const android = fakeNative();
+  assert.equal(await createNiioChat({ native: android.native, platform: 'android', makeEmitter: android.makeEmitter }).nativeVersionAsync(), '1.1.0');
 });
 
 test('push: token and Niio messages go to Android, others do not', async () => {

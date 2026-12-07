@@ -1,6 +1,6 @@
 name: niio_chat
-description: Niio chat support (your Niio chat agent) inside Flutter apps. Android for now; iOS is coming.
-version: 1.2.1
+description: Niio chat support (your Niio chat agent) inside Flutter apps, on Android and iOS.
+version: 1.3.0
 homepage: https://github.com/devsy-tech/niio-android-sdk
 repository: https://github.com/devsy-tech/niio-android-sdk/tree/main/flutter
 publish_to: none
@@ -22,4 +22,6 @@ flutter:
     platforms:
       android:
         package: ai.niio.chat.flutter
+        pluginClass: NiioChatPlugin
+      ios:
         pluginClass: NiioChatPlugin

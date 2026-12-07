@@ -15,6 +15,7 @@ check() {
 }
 check gradle.properties "$(sed -n 's/^sdkVersion=//p' gradle.properties)"
 check flutter/pubspec.yaml "$(sed -n 's/^version: //p' flutter/pubspec.yaml)"
+check flutter/ios/niio_chat.podspec "$(sed -n "s/^ *s.version *= *'\(.*\)'$/\1/p" flutter/ios/niio_chat.podspec)"
 check flutter/android/build.gradle "$(sed -n 's/^def niioSdkVersion = "\(.*\)"$/\1/p' flutter/android/build.gradle)"
 check react-native/package.json "$(node -p "require('./react-native/package.json').version")"
 check react-native/android/build.gradle "$(sed -n 's/^def niioSdkVersion = "\(.*\)"$/\1/p' react-native/android/build.gradle)"

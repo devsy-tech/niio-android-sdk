@@ -6,8 +6,8 @@
 //   });
 //   await NiioChat.open();
 //
-// Android only for now: check NiioChat.isSupported before showing a chat
-// button. Elsewhere configure() and reset() do nothing and open() throws.
+// Android and iOS: check NiioChat.isSupported before showing a chat button.
+// Elsewhere configure() and reset() do nothing and open() throws.
 import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 
 import { createNiioChat } from './core';

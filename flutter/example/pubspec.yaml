@@ -1,6 +1,6 @@
 name: niio_chat_example
 description: Tries the niio_chat plugin with a widget link from the Niio portal.
-version: 1.2.1
+version: 1.3.0
 publish_to: none
 
 environment:

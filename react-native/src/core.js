@@ -5,7 +5,7 @@ const TOKEN_REQUEST = 'NiioChatTokenRequest';
 const EVENT = 'NiioChatEvent';
 
 export function createNiioChat({ native, platform, makeEmitter }) {
-  const isSupported = platform === 'android' && native != null;
+  const isSupported = (platform === 'android' || platform === 'ios') && native != null;
   let tokenProvider = null;
   let eventListener = null;
   let emitter = null;
@@ -36,10 +36,10 @@ export function createNiioChat({ native, platform, makeEmitter }) {
   }
 
   return {
-    /** Whether Niio chat works here (Android for now). */
+    /** Whether Niio chat works here (Android and iOS). */
     isSupported,
 
-    /** The version of the Niio Android SDK underneath, or null. */
+    /** The version of the Niio Android SDK underneath, or null (iOS: see nativeVersionAsync). */
     nativeVersion: isSupported ? (native.getConstants?.().nativeVersion ?? native.nativeVersion ?? null) : null,
 
     async configure({ deploymentId, tokenProvider: provider, widgetUrl = DEFAULT_WIDGET_URL, apiUrl = null, theme = 'system' }) {
@@ -56,14 +56,14 @@ export function createNiioChat({ native, platform, makeEmitter }) {
     },
 
     async open(chatId = null) {
-      if (!isSupported) throw new Error('Niio chat works on Android only for now');
+      if (!isSupported) throw new Error('Niio chat works on Android and iOS only');
       await native.open(chatId);
     },
 
     /**
      * The phone's Firebase Cloud Messaging token (@react-native-firebase/messaging
      * getToken / onTokenRefresh). Registered with Niio for the configured
-     * widget and customer.
+     * widget and customer. Android only for now: on iOS it does nothing.
      */
     async setPushToken(token) {
       if (!isSupported) return;
@@ -93,6 +93,13 @@ export function createNiioChat({ native, platform, makeEmitter }) {
       tokenProvider = null;
       if (!isSupported) return;
       await native.reset();
+    },
+
+    /** The version of the Niio Android or iOS SDK underneath, or null. */
+    async nativeVersionAsync() {
+      if (!isSupported) return null;
+      if (typeof native.version === 'function') return native.version();
+      return native.getConstants?.().nativeVersion ?? native.nativeVersion ?? null;
     },
 
     async isConfigured() {

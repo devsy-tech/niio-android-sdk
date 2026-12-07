@@ -9,7 +9,9 @@ an app update.
 - No dependencies beyond the Android framework
 - Streaming replies, voice notes, voice calls, attachments, chat history, light and dark themes
 - **Flutter** and **React Native** apps: see [flutter/](flutter/README.md) and
-  [react-native/](react-native/README.md) (Android only for now)
+  [react-native/](react-native/README.md). They work on iOS too, with the
+  [Niio iOS SDK](https://github.com/devsy-tech/niio-ios-sdk) inside (copied in by
+  `scripts/sync-ios-sdk.sh` from the version in `ios-sdk.version`)
 
 ## 1. Create an Android widget
 
@@ -53,7 +55,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.2.1")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.3.0")
 }
 ```
 

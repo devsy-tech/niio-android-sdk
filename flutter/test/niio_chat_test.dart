@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:niio_chat/niio_chat.dart';
@@ -132,5 +133,15 @@ void main() {
     expect(calls.single.arguments, {
       'data': {'niio': '1', 'niioChatId': 'c1', 'n': '2'},
     });
+  });
+
+  test('supported on Android and iOS only', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(NiioChat.isSupported, isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(NiioChat.isSupported, isFalse);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(NiioChat.isSupported, isTrue);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

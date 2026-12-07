@@ -1,4 +1,5 @@
-// Autolinking: Android links NiioChatPackage; there is no iOS part yet.
+// Autolinking: Android links NiioChatPackage; iOS finds
+// react-native-niio-chat.podspec.
 module.exports = {
   dependency: {
     platforms: {
@@ -6,7 +7,6 @@ module.exports = {
         packageImportPath: 'import ai.niio.chat.reactnative.NiioChatPackage;',
         packageInstance: 'new NiioChatPackage()',
       },
-      ios: null,
     },
   },
 };

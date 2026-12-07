@@ -51,7 +51,7 @@ export default function App() {
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.body}>
         <Text style={styles.title}>Niio React Native example</Text>
-        {!NiioChat.isSupported && <Text>Niio chat works on Android only for now.</Text>}
+        {!NiioChat.isSupported && <Text>Niio chat works on Android and iOS only.</Text>}
         <TextInput
           style={styles.input}
           value={link}

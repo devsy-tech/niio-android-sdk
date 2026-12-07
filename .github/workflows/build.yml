@@ -132,3 +132,54 @@ jobs:
           name: react-native-niio-chat-tgz
           path: react-native/react-native-niio-chat-*.tgz
           retention-days: 14
+
+  # The iOS side of the Flutter plugin: the Niio iOS SDK's sources (copied in
+  # by scripts/sync-ios-sdk.sh) and the plugin, built into the example app.
+  flutter-ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: The iOS SDK copies match niio-ios-sdk
+        run: scripts/sync-ios-sdk.sh --check
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build the example app for iOS
+        working-directory: flutter/example
+        run: |
+          flutter create --platforms=ios --org ai.niio.example --project-name niio_chat_example .
+          flutter pub get
+          # The plugin needs iOS 15: the first build writes ios/Podfile, then stops at it.
+          flutter build ios --simulator --no-codesign > "$RUNNER_TEMP/first-build.log" 2>&1 || true
+          test -f ios/Podfile || { tail -40 "$RUNNER_TEMP/first-build.log"; exit 1; }
+          sed -i '' -E "s/^#? *platform :ios, '[0-9.]+'/platform :ios, '15.0'/" ios/Podfile
+          grep -n "platform :ios" ios/Podfile
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/' ios/Runner.xcodeproj/project.pbxproj
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh flutter build ios --simulator --no-codesign
+
+  # The iOS side of the React Native package, built into a new app.
+  react-native-ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Pack the package
+        working-directory: react-native
+        run: npm pack
+      - name: Build the example app for iOS
+        run: |
+          app="$RUNNER_TEMP/NiioExample"
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh npx --yes @react-native-community/cli@latest init NiioExample --directory "$app" --skip-git-init --install-pods false --pm npm
+          cd "$app"
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh npm install "$GITHUB_WORKSPACE"/react-native/react-native-niio-chat-*.tgz
+          cp "$GITHUB_WORKSPACE/react-native/example/App.tsx" App.tsx
+          cd ios
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh pod install
+          "$GITHUB_WORKSPACE"/scripts/annotate-errors.sh xcodebuild -workspace NiioExample.xcworkspace -scheme NiioExample \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -quiet build CODE_SIGNING_ALLOWED=NO

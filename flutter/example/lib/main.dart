@@ -68,7 +68,7 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.all(16),
           children: [
             if (!NiioChat.isSupported)
-              const Text('Niio chat works on Android only for now.'),
+              const Text('Niio chat works on Android and iOS only.'),
             TextField(
               controller: _link,
               minLines: 2,

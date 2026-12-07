@@ -15,7 +15,7 @@ export declare const NiioChatTheme: {
 export type NiioTokenProvider = () => Promise<string>;
 
 export interface NiioChatConfigureOptions {
-  /** The Android widget's id from the Niio portal (Deploy → Android). */
+  /** The widget's id from the Niio portal: Deploy → Android on Android, Deploy → iOS on iOS. */
   deploymentId: string;
   tokenProvider: NiioTokenProvider;
   /** Defaults to https://app.niio.ai */
@@ -41,10 +41,12 @@ export interface NiioChatEvent {
 }
 
 export interface NiioChatApi {
-  /** Whether Niio chat works here (Android for now). */
+  /** Whether Niio chat works here (Android and iOS). */
   readonly isSupported: boolean;
-  /** The version of the Niio Android SDK underneath, or null. */
+  /** The version of the Niio Android SDK underneath, or null (on iOS use nativeVersionAsync). */
   readonly nativeVersion: string | null;
+  /** The version of the Niio Android or iOS SDK underneath, or null. */
+  nativeVersionAsync(): Promise<string | null>;
   /** Call once the customer is signed in, and again to change widget or customer. */
   configure(options: NiioChatConfigureOptions): Promise<void>;
   /** Opens the chat: chatId, or the customer's latest. Configure first. */
