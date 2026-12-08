@@ -60,6 +60,8 @@ export interface NiioChatApi {
    * chat is on screen. Resolves false for messages that aren't Niio's.
    * Taps need no code.
    */
+  /** A tapped notification: opens its chat. Needed on iOS; Android opens taps itself. */
+  handleNotificationTap(data: Record<string, unknown>): Promise<boolean>;
   handlePush(data: Record<string, unknown> | null | undefined): Promise<boolean>;
   /** Forgets the configuration and the widget's stored data. Call on sign-out. */
   reset(): Promise<void>;

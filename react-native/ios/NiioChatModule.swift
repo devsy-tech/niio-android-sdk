@@ -88,17 +88,37 @@ final class NiioChatModule: RCTEventEmitter {
         }
     }
 
-    /// Push notifications on iOS come in a later version.
     @objc(setPushToken:resolver:rejecter:)
     func setPushToken(_ token: String?, resolver resolve: @escaping RCTPromiseResolveBlock,
                       rejecter reject: @escaping RCTPromiseRejectBlock) {
-        resolve(nil)
+        Task { @MainActor in
+            NiioChat.setPushToken(token)
+            resolve(nil)
+        }
     }
 
+    /// A Firebase message while the app is open. @react-native-firebase shows
+    /// it (with the app's foreground presentation options); if its chat is on
+    /// screen, the SDK takes it straight back off.
     @objc(handlePush:resolver:rejecter:)
     func handlePush(_ data: NSDictionary, resolver resolve: @escaping RCTPromiseResolveBlock,
                     rejecter reject: @escaping RCTPromiseRejectBlock) {
-        resolve(false)
+        let info = data as? [AnyHashable: Any] ?? [:]
+        Task { @MainActor in
+            guard NiioChat.isNiioNotification(info) else { return resolve(false) }
+            _ = NiioChat.presentationOptions(for: info)
+            resolve(true)
+        }
+    }
+
+    /// A tapped notification: opens its chat (after configure, if not yet).
+    @objc(handleNotificationTap:resolver:rejecter:)
+    func handleNotificationTap(_ data: NSDictionary, resolver resolve: @escaping RCTPromiseResolveBlock,
+                               rejecter reject: @escaping RCTPromiseRejectBlock) {
+        let info = data as? [AnyHashable: Any] ?? [:]
+        Task { @MainActor in
+            resolve(NiioChat.handleNotificationTap(info))
+        }
     }
 
     @objc(isConfigured:rejecter:)

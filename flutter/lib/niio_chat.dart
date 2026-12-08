@@ -135,8 +135,7 @@ class NiioChat {
 
   /// The phone's Firebase Cloud Messaging token (from `firebase_messaging`).
   /// Pass it at start-up and on `onTokenRefresh`; it is registered with Niio
-  /// for the configured widget and customer. Android only for now: on iOS
-  /// push notifications come in a later version, and this does nothing.
+  /// for the configured widget and customer.
   static Future<void> setPushToken(String? token) async {
     if (!isSupported) return;
     await channel.invokeMethod<void>('setPushToken', <String, Object?>{'token': token});
@@ -149,11 +148,31 @@ class NiioChat {
   /// (`FirebaseMessaging.onMessage`): shows it, unless its chat is on screen.
   /// Returns false for messages that aren't Niio's, for you to handle.
   ///
-  /// Taps need no code: the plugin opens the chat a tapped notification is
-  /// for (after [configure], if the app hasn't configured yet).
+  /// On iOS, firebase_messaging shows the notification itself (set its
+  /// foreground presentation options); if its chat is on screen, this takes
+  /// it straight back off.
+  ///
+  /// Taps: on Android the plugin opens the chat a tapped notification is for
+  /// by itself. On iOS pass taps to [handleNotificationTap].
   static Future<bool> handlePush(Map<String, dynamic> data) async {
     if (!isSupported || !isNiioPush(data)) return false;
     return await channel.invokeMethod<bool>('handlePush', <String, Object?>{
+          'data': data.map((key, value) => MapEntry(key, value?.toString())),
+        }) ??
+        false;
+  }
+
+  /// A tapped notification (from `FirebaseMessaging.onMessageOpenedApp`, and
+  /// `getInitialMessage()` when the tap started the app): opens its chat
+  /// (after [configure], if the app hasn't configured yet). Returns false for
+  /// messages that aren't Niio's.
+  ///
+  /// Needed on iOS; on Android the plugin already opens tapped notifications,
+  /// so this only says whether the message is Niio's.
+  static Future<bool> handleNotificationTap(Map<String, dynamic> data) async {
+    if (!isSupported || !isNiioPush(data)) return false;
+    if (defaultTargetPlatform != TargetPlatform.iOS) return true;
+    return await channel.invokeMethod<bool>('handleNotificationTap', <String, Object?>{
           'data': data.map((key, value) => MapEntry(key, value?.toString())),
         }) ??
         false;

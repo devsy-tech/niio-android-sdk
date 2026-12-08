@@ -28,6 +28,7 @@ void main() {
         case 'setPushToken':
           return null;
         case 'handlePush':
+        case 'handleNotificationTap':
           return true;
       }
       return null;
@@ -142,6 +143,19 @@ void main() {
     expect(NiioChat.isSupported, isFalse);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(NiioChat.isSupported, isTrue);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  test('taps: iOS hands them to the plugin, Android opens them itself', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(await NiioChat.handleNotificationTap({'niio': '1', 'niioChatId': 'c1'}), isTrue);
+    expect(calls.last.method, 'handleNotificationTap');
+    expect((calls.last.arguments as Map)['data'], {'niio': '1', 'niioChatId': 'c1'});
+    calls.clear();
+    expect(await NiioChat.handleNotificationTap({'other': 'x'}), isFalse);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(await NiioChat.handleNotificationTap({'niio': '1'}), isTrue);
+    expect(calls, isEmpty);
     debugDefaultTargetPlatformOverride = null;
   });
 }

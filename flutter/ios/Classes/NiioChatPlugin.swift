@@ -68,10 +68,19 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
         case "version":
             result(niioIOSSDKVersion)
         case "setPushToken":
-            // Push notifications on iOS come in a later version.
+            NiioChat.setPushToken(args["token"] as? String)
             result(nil)
         case "handlePush":
-            result(false)
+            // A Firebase message while the app is open. firebase_messaging shows
+            // it (with the app's foreground presentation options); if its chat
+            // is on screen, the SDK takes it straight back off.
+            let data = args["data"] as? [String: Any] ?? [:]
+            guard NiioChat.isNiioNotification(data) else { return result(false) }
+            _ = NiioChat.presentationOptions(for: data)
+            result(true)
+        case "handleNotificationTap":
+            let data = args["data"] as? [String: Any] ?? [:]
+            result(NiioChat.handleNotificationTap(data))
         default:
             result(FlutterMethodNotImplemented)
         }

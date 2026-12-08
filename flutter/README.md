@@ -7,7 +7,7 @@ widget you set up in the Niio portal.
 
 On web and desktop `NiioChat.isSupported` is false, `configure` and `reset` do
 nothing, and `open` throws, so your app still builds and runs there. Hide the chat
-button where it isn't supported. Push notifications are Android only for now.
+button where it isn't supported.
 
 ## 1. Set up the widget and tokens
 
@@ -85,7 +85,7 @@ NiioChat.onEvent = (event) => debugPrint('$event');
 ```
 
 
-## Push notifications (optional, Android for now)
+## Push notifications (optional)
 
 When support or the AI replies while the customer is out of the chat, their phone
 gets a notification; tapping it opens that chat. It needs Firebase Cloud Messaging in
@@ -104,9 +104,24 @@ FirebaseMessaging.onMessage.listen((message) async {
 });
 ```
 
-Taps need no code: the plugin opens the chat a tapped notification is for (once
-you've called `configure`, if the app starts from the tap). Don't also open it from
-`onMessageOpenedApp` for Niio messages (`NiioChat.isNiioPush(message.data)`).
+On Android taps need no code: the plugin opens the chat a tapped notification is for
+(once you've called `configure`, if the app starts from the tap).
+
+**On iOS** upload your APNs key to Firebase (Project settings → Cloud Messaging →
+Apple app configuration), let firebase_messaging show notifications while the app is
+open, and pass taps to the plugin:
+
+```dart
+await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+    alert: true, badge: true, sound: true);
+
+FirebaseMessaging.onMessageOpenedApp.listen((message) => NiioChat.handleNotificationTap(message.data));
+final initial = await FirebaseMessaging.instance.getInitialMessage();   // a tap that started the app
+if (initial != null) await NiioChat.handleNotificationTap(initial.data);
+```
+
+`handleNotificationTap` does nothing on Android (it only says whether the message is
+Niio's), so the same code serves both.
 `NiioChat.reset()` (sign-out) stops notifications to this phone for the customer.
 Android 13+ needs the notification permission: `FirebaseMessaging.instance.requestPermission()`.
 

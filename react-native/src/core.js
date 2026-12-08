@@ -63,7 +63,7 @@ export function createNiioChat({ native, platform, makeEmitter }) {
     /**
      * The phone's Firebase Cloud Messaging token (@react-native-firebase/messaging
      * getToken / onTokenRefresh). Registered with Niio for the configured
-     * widget and customer. Android only for now: on iOS it does nothing.
+     * widget and customer.
      */
     async setPushToken(token) {
       if (!isSupported) return;
@@ -78,7 +78,10 @@ export function createNiioChat({ native, platform, makeEmitter }) {
     /**
      * A Firebase message that arrived while the app is open (onMessage): shows
      * it, unless its chat is on screen. Resolves false for messages that
-     * aren't Niio's. Taps need no code: the package opens the chat.
+     * aren't Niio's. On iOS @react-native-firebase shows it (set its foreground
+     * presentation options); if its chat is on screen, this takes it back off.
+     * Taps: on Android the package opens them itself; on iOS pass them to
+     * handleNotificationTap.
      */
     async handlePush(data) {
       if (!isSupported || !data || data.niio !== '1') return false;
@@ -87,6 +90,22 @@ export function createNiioChat({ native, platform, makeEmitter }) {
         if (value != null) strings[key] = String(value);
       }
       return native.handlePush(strings);
+    },
+
+    /**
+     * A tapped notification (onNotificationOpenedApp, and getInitialNotification
+     * when the tap started the app): opens its chat (after configure, if not
+     * yet). Resolves false for messages that aren't Niio's. Needed on iOS; on
+     * Android the package opens tapped notifications itself.
+     */
+    async handleNotificationTap(data) {
+      if (!isSupported || !data || data.niio !== '1') return false;
+      if (platform !== 'ios') return true;
+      const strings = {};
+      for (const [key, value] of Object.entries(data)) {
+        if (value != null) strings[key] = String(value);
+      }
+      return native.handleNotificationTap(strings);
     },
 
     async reset() {

@@ -3,7 +3,7 @@
 Your Niio chat agent as in-app chat support in a React Native app, on Android and
 iOS. It wraps the [Niio Android SDK](../README.md) and the
 [Niio iOS SDK](https://github.com/devsy-tech/niio-ios-sdk), so the chat is the same
-widget you set up in the Niio portal. Push notifications are Android only for now.
+widget you set up in the Niio portal.
 
 Works with React Native 0.71 and newer, old and new architecture. For Expo, use a
 development build (it has native code, so it doesn't run in Expo Go).
@@ -79,7 +79,7 @@ const stop = NiioChat.onEvent((event) => console.log(event));
 TypeScript types are included.
 
 
-## Push notifications (optional, Android for now)
+## Push notifications (optional)
 
 When support or the AI replies while the customer is out of the chat, their phone
 gets a notification; tapping it opens that chat. It needs Firebase Cloud Messaging in
@@ -104,6 +104,19 @@ messaging().onMessage(async (message) => {
 Taps need no code: the package opens the chat a tapped notification is for (once
 you've called `configure`, if the app starts from the tap). Don't also open it from
 `onNotificationOpenedApp` for Niio messages (`NiioChat.isNiioPush(message.data)`).
+**On iOS** upload your APNs key to Firebase (Project settings → Cloud Messaging →
+Apple app configuration), let @react-native-firebase show notifications while the app
+is open (`messaging_ios_foreground_presentation_options` in `firebase.json`), and
+pass taps to the package:
+
+```js
+messaging().onNotificationOpenedApp((message) => NiioChat.handleNotificationTap(message.data));
+const initial = await messaging().getInitialNotification();   // a tap that started the app
+if (initial) await NiioChat.handleNotificationTap(initial.data);
+```
+
+`handleNotificationTap` does nothing on Android (the package opens taps itself), so
+the same code serves both.
 `NiioChat.reset()` (sign-out) stops notifications to this phone for the customer.
 Android 13+ needs the notification permission (`PermissionsAndroid` /
 `messaging().requestPermission()`).

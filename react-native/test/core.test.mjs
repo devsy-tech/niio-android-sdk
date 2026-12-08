@@ -14,6 +14,7 @@ function fakeNative() {
     open: async (chatId) => native.calls.push(['open', chatId]),
     setPushToken: async (t) => native.calls.push(['setPushToken', t]),
     handlePush: async (d) => { native.calls.push(['handlePush', d]); return true; },
+    handleNotificationTap: async (d) => { native.calls.push(['handleNotificationTap', d]); return true; },
     reset: async () => native.calls.push(['reset']),
     isConfigured: async () => true,
     provideToken: (id, token, error) => native.answers.push({ id, token, error }),
@@ -121,4 +122,16 @@ test('push: token and Niio messages go to Android, others do not', async () => {
     ['handlePush', { niio: '1', niioChatId: 'c1', n: '2' }],
     ['open', 'c1'],
   ]);
+});
+
+test('taps: iOS hands them to native code, Android opens them itself', async () => {
+  const ios = fakeNative();
+  const chat = createNiioChat({ native: ios.native, platform: 'ios', makeEmitter: ios.makeEmitter });
+  assert.equal(await chat.handleNotificationTap({ niio: '1', niioChatId: 'c1', n: 2 }), true);
+  assert.deepEqual(ios.native.calls, [['handleNotificationTap', { niio: '1', niioChatId: 'c1', n: '2' }]]);
+  assert.equal(await chat.handleNotificationTap({ other: 'x' }), false);
+  const android = fakeNative();
+  const achat = createNiioChat({ native: android.native, platform: 'android', makeEmitter: android.makeEmitter });
+  assert.equal(await achat.handleNotificationTap({ niio: '1' }), true);
+  assert.deepEqual(android.native.calls, []);
 });
