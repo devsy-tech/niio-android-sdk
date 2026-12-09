@@ -18,7 +18,7 @@ key stays on your server.
 ## 2. Add the package
 
 ```bash
-npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.3.0/react-native-niio-chat-1.3.0.tgz
+npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.4.0/react-native-niio-chat-1.4.0.tgz
 ```
 
 It links itself. The SDK needs Android 8.0 or newer, so in `android/build.gradle` set:

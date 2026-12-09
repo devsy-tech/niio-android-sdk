@@ -25,7 +25,7 @@ dependencies:
     git:
       url: https://github.com/devsy-tech/niio-android-sdk.git
       path: flutter
-      ref: 1.3.0
+      ref: 1.4.0
 ```
 
 The SDK needs Android 8.0 or newer, so in `android/app/build.gradle` (or
