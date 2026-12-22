@@ -31,6 +31,7 @@ export interface NiioChatEvent {
     | 'closed'
     | 'tokenReceived'
     | 'tokenFailed'
+    | 'chatStarted'
     | 'pageFailed'
     | 'pushRegistered'
     | 'pushRegistrationFailed';
@@ -38,6 +39,39 @@ export interface NiioChatEvent {
   refresh?: boolean;
   /** For failures: what went wrong. */
   message?: string;
+  /** For chatStarted: the new chat. Keep it with your order or ticket to open that chat again by its id. */
+  chatId?: string;
+  /** For chatStarted: the source it was opened with. */
+  source?: string | null;
+  /** For chatStarted: the context it was opened with. */
+  context?: Record<string, string>;
+}
+
+/**
+ * What to open the chat on: which of your customer's chats, and what to tell
+ * the agent about where they came from. With a source or context, the chat
+ * opens on the customer's latest chat from that same place about that same
+ * thing, and starts one if there is none.
+ */
+export interface NiioChatOpenOptions {
+  /**
+   * Where in your app the chat is opened from: 'order', 'ticket', 'search'... It
+   * picks the agent (portal: the widget's settings). Up to 50 letters, digits,
+   * '-', '_' and '.'; upper and lower case are the same.
+   */
+  source?: string | null;
+  /**
+   * What it is about, for the agent to read, such as an order id: up to 20
+   * texts or numbers. The agent treats it as unverified: anyone can change what
+   * an app sends.
+   */
+  context?: Record<string, string | number | boolean | null | undefined> | null;
+  /** Start another chat even if the customer has one from there. */
+  newChat?: boolean;
+  /** Sent as the customer's own first message, once, and only if nothing has been said in the chat yet. */
+  initialMessage?: string | null;
+  /** Open this chat (kept from a chatStarted event). If it isn't this customer's any more, the other options decide. */
+  chatId?: string | null;
 }
 
 export interface NiioChatApi {
@@ -49,8 +83,8 @@ export interface NiioChatApi {
   nativeVersionAsync(): Promise<string | null>;
   /** Call once the customer is signed in, and again to change widget or customer. */
   configure(options: NiioChatConfigureOptions): Promise<void>;
-  /** Opens the chat: chatId, or the customer's latest. Configure first. */
-  open(chatId?: string | null): Promise<void>;
+  /** Opens the chat: that chat id, or the customer's newest; or from a place in your app. Configure first. */
+  open(target?: string | NiioChatOpenOptions | null): Promise<void>;
   /** The phone's Firebase token; registered with Niio for the configured widget and customer. */
   setPushToken(token: string | null | undefined): Promise<void>;
   /** Whether a Firebase message's data is a Niio reply notification. */

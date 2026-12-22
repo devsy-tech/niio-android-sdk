@@ -71,6 +71,18 @@ sealed class NiioChatEvent {
     /** The [NiioTokenProvider] failed. The first time, the chat closes. */
     data class TokenFailed(val refresh: Boolean, val error: Throwable) : NiioChatEvent()
 
+    /**
+     * A new chat was started, by your [NiioChatOptions], by the chat's own "New
+     * chat" button, or because the customer had none. Keep [chatId] with your
+     * order or ticket if you want to open that chat again by its id.
+     * [source] and [context] are the ones the chat was opened with.
+     */
+    data class ChatStarted(
+        val chatId: String,
+        val source: String?,
+        val context: Map<String, String>,
+    ) : NiioChatEvent()
+
     /** The widget page couldn't load. */
     data class PageFailed(val description: String) : NiioChatEvent()
 

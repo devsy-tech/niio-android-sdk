@@ -2,6 +2,7 @@ package ai.niio.demo
 
 import ai.niio.chat.NiioChat
 import ai.niio.chat.NiioChatButton
+import ai.niio.chat.NiioChatOptions
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -40,6 +41,12 @@ class HomeActivity : Activity() {
         }
         findViewById<View>(R.id.disconnect).setOnClickListener { confirmDisconnect() }
 
+        // "Get help" on an order: that order's own chat, answered by the agent
+        // set for the source "order" in the widget's settings.
+        listOf("1001", "1002").forEach { number ->
+            window.decorView.findViewWithTag<View>("order:$number").setOnClickListener { helpWithOrder(number) }
+        }
+
         // The store itself is only scenery.
         val demo = View.OnClickListener {
             Toast.makeText(this, "This is a demo store: try Chat with us", Toast.LENGTH_SHORT).show()
@@ -52,6 +59,21 @@ class HomeActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         NiioChat.handleIntent(this, intent)
+    }
+
+    private fun helpWithOrder(number: String) {
+        if (!NiioChat.isConfigured) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            return
+        }
+        NiioChat.open(
+            this,
+            NiioChatOptions(
+                source = "order",
+                context = mapOf("order_id" to number),
+                initialMessage = "Hi, I want help with my order #$number",
+            ),
+        )
     }
 
     /** Android 13+ asks before an app may show notifications. */

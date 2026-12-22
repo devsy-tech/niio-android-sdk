@@ -18,7 +18,7 @@ key stays on your server.
 ## 2. Add the package
 
 ```bash
-npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.4.0/react-native-niio-chat-1.4.0.tgz
+npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.5.0/react-native-niio-chat-1.5.0.tgz
 ```
 
 It links itself. The SDK needs Android 8.0 or newer, so in `android/build.gradle` set:
@@ -72,12 +72,54 @@ Events, for logging or analytics:
 
 ```js
 const stop = NiioChat.onEvent((event) => console.log(event));
-// event.type: 'opened' | 'closed' | 'tokenReceived' | 'tokenFailed' | 'pageFailed'
+// event.type: 'opened' | 'closed' | 'tokenReceived' | 'tokenFailed' | 'chatStarted' | 'pageFailed'
 //             | 'pushRegistered' | 'pushRegistrationFailed'
 ```
 
 TypeScript types are included.
 
+
+## Open it from an order, a ticket, search... (optional)
+
+Say where the chat is opened from and what it is about, and each place gets its own
+chat and its own agent:
+
+```js
+await NiioChat.open({
+  source: 'order',
+  context: { order_id: order.id },
+  initialMessage: `Hi, I want help with my order #${order.number}`,
+});
+```
+
+| Option | |
+|---|---|
+| `source` | Where in your app the chat is opened from: `order`, `ticket`, `search`... It picks the agent. |
+| `context` | What it is about, such as an order id. The agent sees it. Up to 20 short values. |
+| `newChat` | Start another chat even if the customer has one from there. |
+| `initialMessage` | Sent as the customer's own first message, once, and only in a chat where nothing has been said yet. |
+| `chatId` | Open this chat, one you kept. If it isn't this customer's any more, the other options decide. |
+
+- **Which agent answers.** In the portal, open the widget's settings → General → *Other
+  agents by source* and pick an agent for each `source` your app uses. Chats from any
+  other place go to the widget's own chat agent.
+- **Which chat opens.** The customer's latest chat with the same `source` *and* `context`,
+  so a second tap on the same order goes back to its chat. If there is none, a new one
+  starts. Without options, `open` shows the customer's newest chat, wherever it was
+  started from.
+- **`context` isn't proof.** Anyone can change what an app sends, so the agent is told
+  it is unverified. Don't let it decide what a customer may see.
+
+You don't need to keep chat ids: the same `source` and `context` find the chat again. To
+link the chat with your order or ticket on your side, listen for new chats:
+
+```js
+NiioChat.onEvent((event) => {
+  if (event.type === 'chatStarted' && event.source === 'order') {
+    myBackend.linkChat({ orderId: event.context.order_id, chatId: event.chatId });
+  }
+});
+```
 
 ## Push notifications (optional)
 

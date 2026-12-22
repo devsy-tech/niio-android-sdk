@@ -116,6 +116,8 @@ fun describe(event: NiioChatEvent): String = when (event) {
     is NiioChatEvent.TokenReceived -> if (event.refresh) "Widget asked for a new token: sent" else "Token received"
     is NiioChatEvent.TokenFailed ->
         "${if (event.refresh) "Token refresh" else "Token"} failed: ${event.error.message}"
+    is NiioChatEvent.ChatStarted ->
+        "Chat started: ${event.chatId}, from ${event.source ?: "no source"} ${event.context.ifEmpty { "" }}".trim()
     is NiioChatEvent.PageFailed -> "Page failed: ${event.description}"
     NiioChatEvent.PushRegistered -> "Registered for push notifications"
     is NiioChatEvent.PushRegistrationFailed -> "Push registration failed: ${event.error.message}"

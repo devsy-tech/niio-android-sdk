@@ -73,11 +73,21 @@ object NiioChat {
         NiioPush.openPending(context)
     }
 
-    /** Opens the chat: [chatId] (from a notification), or the customer's latest. [configure] first. */
+    /** Opens the chat: [chatId] (from a notification), or the customer's newest. [configure] first. */
     @JvmStatic
     @JvmOverloads
     fun open(context: Context, chatId: String? = null) {
         context.startActivity(intent(context, chatId))
+    }
+
+    /**
+     * Opens the chat from a place in your app: an order, a ticket, search... See
+     * [NiioChatOptions]. While the chat is on screen it moves to that chat.
+     * [configure] first.
+     */
+    @JvmStatic
+    fun open(context: Context, options: NiioChatOptions) {
+        context.startActivity(intent(context, options))
     }
 
     /** The chat screen's intent: for a notification, a home-screen widget, ... */
@@ -89,9 +99,16 @@ object NiioChat {
             if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             // One chat screen: a notification for another chat reuses it.
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            chatId?.takeIf { it.isNotBlank() }?.let { putExtra(NiioChatActivity.EXTRA_CHAT_ID, it) }
+            chatId?.takeIf { it.isNotBlank() }?.let { putExtra(NiioChatActivity.EXTRA_CHAT_ID, it.trim()) }
         }
     }
+
+    /** The same, opened with [options]. */
+    @JvmStatic
+    fun intent(context: Context, options: NiioChatOptions): Intent =
+        intent(context, options.chatId).apply {
+            options.toJson()?.let { putExtra(NiioChatActivity.EXTRA_OPTIONS, it) }
+        }
 
     // -- Push notifications ----------------------------------------------------
 

@@ -4,6 +4,7 @@ import ai.niio.chat.NiioChat
 import ai.niio.chat.NiioChatConfig
 import ai.niio.chat.NiioChatEvent
 import ai.niio.chat.NiioChatListener
+import ai.niio.chat.NiioChatOptions
 import ai.niio.chat.NiioChatTheme
 import ai.niio.chat.NiioTokenProvider
 import android.app.Activity
@@ -94,9 +95,20 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun open(chatId: String?, promise: Promise) {
+    fun open(target: ReadableMap, promise: Promise) {
+        val options = try {
+            NiioChatOptions(
+                source = target.stringOrNull("source"),
+                context = target.getMap("context")?.toHashMap().orEmpty().mapValues { it.value?.toString() },
+                newChat = target.hasKey("newChat") && target.getBoolean("newChat"),
+                initialMessage = target.stringOrNull("initialMessage"),
+                chatId = target.stringOrNull("chatId"),
+            )
+        } catch (e: IllegalArgumentException) {
+            return promise.reject("invalid_options", e.message, e)
+        }
         try {
-            NiioChat.open(reactContext.currentActivity ?: reactContext.applicationContext, chatId)
+            NiioChat.open(reactContext.currentActivity ?: reactContext.applicationContext, options)
             promise.resolve(null)
         } catch (e: IllegalStateException) {
             promise.reject("not_configured", e.message, e)
@@ -160,6 +172,12 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
                 data.putString("type", "tokenFailed")
                 data.putBoolean("refresh", event.refresh)
                 data.putString("message", event.error.message ?: event.error.toString())
+            }
+            is NiioChatEvent.ChatStarted -> {
+                data.putString("type", "chatStarted")
+                data.putString("chatId", event.chatId)
+                data.putString("source", event.source)
+                data.putMap("context", Arguments.createMap().apply { event.context.forEach { (k, v) -> putString(k, v) } })
             }
             is NiioChatEvent.PageFailed -> {
                 data.putString("type", "pageFailed")

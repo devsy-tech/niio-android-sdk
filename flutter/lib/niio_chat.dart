@@ -42,6 +42,10 @@ enum NiioChatEventType {
   /// The token provider failed. The first time, the chat closes.
   tokenFailed,
 
+  /// A new chat was started: see [NiioChatEvent.chatId], [NiioChatEvent.source]
+  /// and [NiioChatEvent.context].
+  chatStarted,
+
   /// The widget page couldn't load.
   pageFailed,
 
@@ -55,7 +59,14 @@ enum NiioChatEventType {
 /// Something that happened in the chat, for logging or analytics.
 @immutable
 class NiioChatEvent {
-  const NiioChatEvent(this.type, {this.refresh = false, this.message});
+  const NiioChatEvent(
+    this.type, {
+    this.refresh = false,
+    this.message,
+    this.chatId,
+    this.source,
+    this.context = const {},
+  });
 
   final NiioChatEventType type;
 
@@ -65,9 +76,68 @@ class NiioChatEvent {
   /// For failures: what went wrong.
   final String? message;
 
+  /// For [NiioChatEventType.chatStarted]: the new chat. Keep it with your order
+  /// or ticket if you want to open that chat again by its id.
+  final String? chatId;
+
+  /// For [NiioChatEventType.chatStarted]: the [NiioChatOptions.source] it was
+  /// opened with.
+  final String? source;
+
+  /// For [NiioChatEventType.chatStarted]: the [NiioChatOptions.context] it was
+  /// opened with.
+  final Map<String, String> context;
+
   @override
   String toString() => 'NiioChatEvent(${type.name}'
-      '${refresh ? ', refresh' : ''}${message != null ? ', $message' : ''})';
+      '${refresh ? ', refresh' : ''}${message != null ? ', $message' : ''}'
+      '${chatId != null ? ', $chatId' : ''}${source != null ? ', $source' : ''}'
+      '${context.isNotEmpty ? ', $context' : ''})';
+}
+
+/// What to open the chat on: which of your customer's chats, and what to tell
+/// the agent about where they came from.
+///
+/// ```dart
+/// await NiioChat.open(options: NiioChatOptions(
+///   source: 'order',
+///   context: {'order_id': order.id},
+///   initialMessage: 'Hi, I want help with my order #${order.number}',
+/// ));
+/// ```
+///
+/// With a [source] or [context], the chat opens on the customer's latest chat
+/// from that same place about that same thing, and starts one if there is none.
+@immutable
+class NiioChatOptions {
+  const NiioChatOptions({
+    this.source,
+    this.context = const {},
+    this.newChat = false,
+    this.initialMessage,
+    this.chatId,
+  });
+
+  /// Where in your app the chat is opened from: 'order', 'ticket', 'search'...
+  /// It picks the agent (portal: the widget's settings). Up to 50 letters,
+  /// digits, `-`, `_` and `.`; upper and lower case are the same.
+  final String? source;
+
+  /// What it is about, for the agent to read, such as an order id: up to 20
+  /// texts or numbers. The agent treats it as unverified: anyone can change
+  /// what an app sends.
+  final Map<String, Object?> context;
+
+  /// Start another chat even if the customer has one from there.
+  final bool newChat;
+
+  /// Sent as the customer's own first message, once, and only if nothing has
+  /// been said in the chat yet.
+  final String? initialMessage;
+
+  /// Open this chat (one you kept from [NiioChatEventType.chatStarted]). If it
+  /// isn't this customer's any more, the other options decide.
+  final String? chatId;
 }
 
 class NiioChat {
@@ -120,14 +190,29 @@ class NiioChat {
     }
   }
 
-  /// Opens the chat: [chatId], or the customer's latest. [configure] first.
-  static Future<void> open({String? chatId}) async {
+  /// Opens the chat: [chatId], or the customer's newest; or from a place in
+  /// your app, with [options]. [configure] first.
+  ///
+  /// Throws an [ArgumentError] for options the server would refuse.
+  static Future<void> open({String? chatId, NiioChatOptions? options}) async {
     if (!isSupported) {
       throw UnsupportedError('Niio chat works on Android and iOS only');
     }
     try {
-      await channel.invokeMethod<void>('open', <String, Object?>{'chatId': chatId});
+      await channel.invokeMethod<void>('open', <String, Object?>{
+        'chatId': chatId ?? options?.chatId,
+        if (options != null) ...{
+          'source': options.source,
+          'context': {
+            for (final entry in options.context.entries)
+              if (entry.value != null) entry.key: entry.value.toString(),
+          },
+          'newChat': options.newChat,
+          'initialMessage': options.initialMessage,
+        },
+      });
     } on PlatformException catch (e) {
+      if (e.code == 'invalid_options') throw ArgumentError(e.message);
       if (e.code == 'not_configured') throw StateError(e.message ?? 'Call NiioChat.configure first');
       rethrow;
     }
@@ -227,6 +312,9 @@ class NiioChat {
             type,
             refresh: args['refresh'] == true,
             message: args['message'] as String?,
+            chatId: args['chatId'] as String?,
+            source: args['source'] as String?,
+            context: Map<String, String>.from(args['context'] as Map? ?? const {}),
           ));
         }
         return null;
