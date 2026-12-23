@@ -11,7 +11,7 @@ function fakeNative() {
     calls: [],
     answers: [],
     configure: async (o) => native.calls.push(['configure', o]),
-    open: async (chatId) => native.calls.push(['open', chatId]),
+    open: async (options) => native.calls.push(['open', options]),
     setPushToken: async (t) => native.calls.push(['setPushToken', t]),
     handlePush: async (d) => { native.calls.push(['handlePush', d]); return true; },
     handleNotificationTap: async (d) => { native.calls.push(['handleNotificationTap', d]); return true; },
@@ -38,6 +38,20 @@ test('configure passes the settings to Android', async () => {
     ['configure', { deploymentId: WIDGET, widgetUrl: 'https://app.niio.ai', apiUrl: null, theme: 'dark' }],
   ]);
   assert.equal(chat.nativeVersion, '1.1.0');
+});
+
+test('open takes nothing, a chat id, or options', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'ios', makeEmitter });
+  const plain = { chatId: null, source: null, context: {}, newChat: false, initialMessage: null };
+  await chat.open();
+  await chat.open('chat-1');
+  await chat.open({ source: 'order', context: { order_id: 5, note: null }, newChat: true, initialMessage: 'Hi' });
+  assert.deepEqual(native.calls, [
+    ['open', plain],
+    ['open', { ...plain, chatId: 'chat-1' }],
+    ['open', { ...plain, source: 'order', context: { order_id: '5' }, newChat: true, initialMessage: 'Hi' }],
+  ]);
 });
 
 test('token requests are answered from the token provider', async () => {
@@ -120,7 +134,7 @@ test('push: token and Niio messages go to Android, others do not', async () => {
   assert.deepEqual(native.calls, [
     ['setPushToken', 'fcm'],
     ['handlePush', { niio: '1', niioChatId: 'c1', n: '2' }],
-    ['open', 'c1'],
+    ['open', { chatId: 'c1', source: null, context: {}, newChat: false, initialMessage: null }],
   ]);
 });
 

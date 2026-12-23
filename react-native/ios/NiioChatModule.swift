@@ -65,14 +65,26 @@ final class NiioChatModule: RCTEventEmitter {
     }
 
     @objc(open:resolver:rejecter:)
-    func open(_ chatId: String?, resolver resolve: @escaping RCTPromiseResolveBlock,
+    func open(_ target: NSDictionary, resolver resolve: @escaping RCTPromiseResolveBlock,
               rejecter reject: @escaping RCTPromiseRejectBlock) {
+        let options: NiioChatOptions
+        do {
+            options = try NiioChatOptions(
+                source: target["source"] as? String,
+                context: target["context"] as? [String: String] ?? [:],
+                newChat: target["newChat"] as? Bool ?? false,
+                initialMessage: target["initialMessage"] as? String,
+                chatId: target["chatId"] as? String
+            )
+        } catch {
+            return reject("invalid_options", error.localizedDescription, error)
+        }
         Task { @MainActor in
             guard NiioChat.isConfigured else {
                 reject("not_configured", "Call NiioChat.configure first", nil)
                 return
             }
-            if NiioChat.open(chatId: chatId) {
+            if NiioChat.open(options: options) {
                 resolve(nil)
             } else {
                 reject("niio_error", "No screen to show the chat on", nil)
@@ -156,6 +168,11 @@ final class NiioChatModule: RCTEventEmitter {
             data["type"] = "tokenFailed"
             data["refresh"] = refresh
             data["message"] = error.localizedDescription
+        case .chatStarted(let chatId, let source, let context):
+            data["type"] = "chatStarted"
+            data["chatId"] = chatId
+            if let source { data["source"] = source }
+            data["context"] = context
         case .pageFailed(let description):
             data["type"] = "pageFailed"
             data["message"] = description

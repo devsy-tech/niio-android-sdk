@@ -85,6 +85,48 @@
                     android:importantForAccessibility="no" />
             </LinearLayout>
 
+            <!-- Each order opens its own chat (NiioChatOptions) -->
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="24dp" android:layout_marginBottom="12dp"
+                android:text="Your orders" android:textColor="#0F172A"
+                android:textSize="17sp" android:textStyle="bold" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="0dp" android:background="@drawable/bg_card" android:elevation="1dp"
+                android:gravity="center_vertical" android:orientation="horizontal" android:padding="16dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Order #1001" android:textColor="#0F172A"
+                        android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Sourdough loaf, cold brew. On its way" android:textColor="#64748B" android:textSize="13sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true" android:focusable="true" android:tag="order:1001"
+                    android:paddingHorizontal="12dp" android:paddingVertical="8dp"
+                    android:text="Get help" android:textColor="#0F766E"
+                    android:textSize="14sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/bg_card" android:elevation="1dp"
+                android:gravity="center_vertical" android:orientation="horizontal" android:padding="16dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Order #1002" android:textColor="#0F172A"
+                        android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Avocados, 4 pack. Delivered yesterday" android:textColor="#64748B" android:textSize="13sp" />
+                </LinearLayout>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true" android:focusable="true" android:tag="order:1002"
+                    android:paddingHorizontal="12dp" android:paddingVertical="8dp"
+                    android:text="Get help" android:textColor="#0F766E"
+                    android:textSize="14sp" android:textStyle="bold" />
+            </LinearLayout>
+
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginTop="24dp" android:layout_marginBottom="12dp"
                 android:text="Shop by category" android:textColor="#0F172A"

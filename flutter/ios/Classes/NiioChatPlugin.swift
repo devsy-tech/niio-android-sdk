@@ -55,7 +55,20 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
                 result(FlutterError(code: "not_configured", message: "Call NiioChat.configure first", details: nil))
                 return
             }
-            if NiioChat.open(chatId: args["chatId"] as? String) {
+            let options: NiioChatOptions
+            do {
+                options = try NiioChatOptions(
+                    source: args["source"] as? String,
+                    context: args["context"] as? [String: String] ?? [:],
+                    newChat: args["newChat"] as? Bool ?? false,
+                    initialMessage: args["initialMessage"] as? String,
+                    chatId: args["chatId"] as? String
+                )
+            } catch {
+                result(FlutterError(code: "invalid_options", message: error.localizedDescription, details: nil))
+                return
+            }
+            if NiioChat.open(options: options) {
                 result(nil)
             } else {
                 result(FlutterError(code: "niio_error", message: "No screen to show the chat on", details: nil))
@@ -110,6 +123,11 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
             data["type"] = "tokenFailed"
             data["refresh"] = refresh
             data["message"] = error.localizedDescription
+        case .chatStarted(let chatId, let source, let context):
+            data["type"] = "chatStarted"
+            data["chatId"] = chatId
+            if let source { data["source"] = source }
+            data["context"] = context
         case .pageFailed(let description):
             data["type"] = "pageFailed"
             data["message"] = description

@@ -55,7 +55,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.4.0")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.5.0")
 }
 ```
 
@@ -109,7 +109,49 @@ NiioChat.configure(context, new NiioChatConfig("YOUR_WIDGET_ID"), () -> myBacken
 NiioChat.open(context);
 ```
 
-## 5. Push notifications (optional)
+## 5. Open it from an order, a ticket, search... (optional)
+
+Say where the chat is opened from and what it is about, and each place gets its own
+chat and its own agent:
+
+```kotlin
+NiioChat.open(context, NiioChatOptions(
+    source = "order",
+    context = mapOf("order_id" to order.id),
+    initialMessage = "Hi, I want help with my order #${order.number}",
+))
+```
+
+| Option | |
+|---|---|
+| `source` | Where in your app the chat is opened from: `order`, `ticket`, `search`... It picks the agent. |
+| `context` | What it is about, such as an order id. The agent sees it. Up to 20 short values. |
+| `newChat` | Start another chat even if the customer has one from there. |
+| `initialMessage` | Sent as the customer's own first message, once, and only in a chat where nothing has been said yet. |
+| `chatId` | Open this chat, one you kept. If it isn't this customer's any more, the other options decide. |
+
+- **Which agent answers.** In the portal, open the widget's settings → General → *Other
+  agents by source* and pick an agent for each `source` your app uses. Chats from any
+  other place go to the widget's own chat agent.
+- **Which chat opens.** The customer's latest chat with the same `source` *and* `context`,
+  so a second tap on the same order goes back to its chat. If there is none, a new one
+  starts. Without options, `open` shows the customer's newest chat, wherever it was
+  started from.
+- **`context` isn't proof.** Anyone can change what an app sends, so the agent is told
+  it is unverified. Don't let it decide what a customer may see.
+
+You don't need to keep chat ids: the same `source` and `context` find the chat again. To
+link the chat with your order or ticket on your side, listen for new chats:
+
+```kotlin
+NiioChat.listener = NiioChatListener { event ->
+    if (event is NiioChatEvent.ChatStarted && event.source == "order") {
+        myBackend.linkChat(orderId = event.context["order_id"], chatId = event.chatId)
+    }
+}
+```
+
+## 6. Push notifications (optional)
 
 When support or the AI replies while the customer is out of the chat, their phone
 gets a notification; tapping it opens that chat. Niio sends it with **your app's
@@ -170,13 +212,14 @@ override fun onNewIntent(intent: Intent) {
 |---|---|
 | `NiioChatConfig(deploymentId, widgetUrl, apiUrl, theme)` | `widgetUrl` defaults to `https://app.niio.ai`. `apiUrl` is only for a non-default Niio API. |
 | `NiioChat.configure(context, config, tokenProvider)` | Call again to change widget or customer. |
-| `NiioChat.open(context, chatId)` / `NiioChat.intent(context, chatId)` | `chatId` is optional (the customer's latest chat). The intent is for notifications, shortcuts and home-screen widgets. |
+| `NiioChat.open(context, chatId)` / `NiioChat.intent(context, chatId)` | `chatId` is optional (the customer's newest chat). The intent is for notifications, shortcuts and home-screen widgets. |
+| `NiioChat.open(context, options)` / `NiioChat.intent(context, options)` | From a place in your app: `NiioChatOptions(source, context, newChat, initialMessage, chatId)`. Throws `IllegalArgumentException` for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
 | `NiioChat.setPushToken(context, token)` | The phone's Firebase token. |
 | `NiioChat.handlePush(context, data)` | A Firebase message while the app is open. False if it isn't Niio's. |
 | `NiioChat.handleIntent(context, intent)` | Opens the chat a tapped notification is for. False if it isn't one. |
 | `NiioChat.reset()` | Forgets the configuration and the widget's stored data, and unregisters the phone from push notifications. |
 | `NiioChat.isConfigured` | |
-| `NiioChat.listener` | `NiioChatEvent`s on the main thread: `Opened`, `Closed`, `TokenReceived`, `TokenFailed`, `PageFailed`, `PushRegistered`, `PushRegistrationFailed`. |
+| `NiioChat.listener` | `NiioChatEvent`s on the main thread: `Opened`, `Closed`, `TokenReceived`, `TokenFailed`, `ChatStarted`, `PageFailed`, `PushRegistered`, `PushRegistrationFailed`. |
 
 **Permissions.** The SDK adds `INTERNET`, `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to
 your manifest. The microphone is asked for only when the customer first records a voice
@@ -202,6 +245,7 @@ on this SDK. Download its APK from the [latest release](../../releases/latest).
 
 To try a widget: tap **Chat with us**, then **Scan QR**, and scan the QR code from
 **Deploy → Android → Show QR code** in the portal. The QR token lasts a day.
+**Get help** on an order then opens that order's own chat, with `source = "order"`.
 **Disconnect** (top bar) goes back to the setup screen.
 
 ## Building

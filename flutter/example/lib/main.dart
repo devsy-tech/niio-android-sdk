@@ -35,7 +35,7 @@ class _HomePageState extends State<HomePage> {
     NiioChat.onEvent = (event) => setState(() => _events.insert(0, event.toString()));
   }
 
-  Future<void> _openChat() async {
+  Future<void> _openChat([NiioChatOptions? options]) async {
     setState(() => _error = null);
     final uri = Uri.tryParse(_link.text.trim());
     final token = uri?.queryParameters['token'];
@@ -55,7 +55,7 @@ class _HomePageState extends State<HomePage> {
         ),
         tokenProvider: () async => token,
       );
-      await NiioChat.open();
+      await NiioChat.open(options: options);
     } catch (e) {
       setState(() => _error = '$e');
     }
@@ -85,9 +85,20 @@ class _HomePageState extends State<HomePage> {
               ),
             const SizedBox(height: 12),
             FilledButton.icon(
-              onPressed: NiioChat.isSupported ? _openChat : null,
+              onPressed: NiioChat.isSupported ? () => _openChat() : null,
               icon: const Icon(Icons.chat_bubble_outline),
               label: const Text('Chat with us'),
+            ),
+            // An order's own chat, answered by the agent set for "order".
+            OutlinedButton(
+              onPressed: NiioChat.isSupported
+                  ? () => _openChat(const NiioChatOptions(
+                        source: 'order',
+                        context: {'order_id': '1001'},
+                        initialMessage: 'Hi, I want help with my order #1001',
+                      ))
+                  : null,
+              child: const Text('Help with order #1001'),
             ),
             OutlinedButton(
               onPressed: () async {

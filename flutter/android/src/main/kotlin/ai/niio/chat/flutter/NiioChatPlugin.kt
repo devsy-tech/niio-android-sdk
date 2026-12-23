@@ -4,6 +4,7 @@ import ai.niio.chat.NiioChat
 import ai.niio.chat.NiioChatConfig
 import ai.niio.chat.NiioChatEvent
 import ai.niio.chat.NiioChatListener
+import ai.niio.chat.NiioChatOptions
 import ai.niio.chat.NiioChatTheme
 import ai.niio.chat.NiioTokenProvider
 import android.app.Activity
@@ -97,7 +98,18 @@ class NiioChatPlugin :
                     result.success(null)
                 }
                 "open" -> {
-                    NiioChat.open(activity ?: requireNotNull(context), call.argument<String>("chatId"))
+                    val options = try {
+                        NiioChatOptions(
+                            source = call.argument<String>("source"),
+                            context = call.argument<Map<String, String>>("context") ?: emptyMap(),
+                            newChat = call.argument<Boolean>("newChat") ?: false,
+                            initialMessage = call.argument<String>("initialMessage"),
+                            chatId = call.argument<String>("chatId"),
+                        )
+                    } catch (e: IllegalArgumentException) {
+                        return result.error("invalid_options", e.message, null)
+                    }
+                    NiioChat.open(activity ?: requireNotNull(context), options)
                     result.success(null)
                 }
                 "setPushToken" -> {
@@ -135,6 +147,12 @@ class NiioChatPlugin :
                 "type" to "tokenFailed",
                 "refresh" to event.refresh,
                 "message" to (event.error.message ?: event.error.toString()),
+            )
+            is NiioChatEvent.ChatStarted -> mapOf(
+                "type" to "chatStarted",
+                "chatId" to event.chatId,
+                "source" to event.source,
+                "context" to event.context,
             )
             is NiioChatEvent.PageFailed -> mapOf("type" to "pageFailed", "message" to event.description)
             NiioChatEvent.PushRegistered -> mapOf("type" to "pushRegistered")

@@ -68,6 +68,46 @@ void main() {
     });
   });
 
+  test('open takes nothing, a chat id, or options', () async {
+    await NiioChat.open();
+    await NiioChat.open(chatId: 'chat-1');
+    await NiioChat.open(
+      options: const NiioChatOptions(
+        source: 'order',
+        context: {'order_id': 5, 'note': null},
+        newChat: true,
+        initialMessage: 'Hi',
+      ),
+    );
+    expect(calls.map((c) => c.arguments), [
+      {'chatId': null},
+      {'chatId': 'chat-1'},
+      {
+        'chatId': null,
+        'source': 'order',
+        'context': {'order_id': '5'},
+        'newChat': true,
+        'initialMessage': 'Hi',
+      },
+    ]);
+  });
+
+  test('a started chat arrives with where it was opened from', () async {
+    NiioChatEvent? got;
+    await NiioChat.configure(deploymentId: _widgetId, tokenProvider: () async => 'tok');
+    NiioChat.onEvent = (event) => got = event;
+    await fromAndroid('onEvent', {
+      'type': 'chatStarted',
+      'chatId': 'chat-1',
+      'source': 'order',
+      'context': {'order_id': '5'},
+    });
+    expect(got?.type, NiioChatEventType.chatStarted);
+    expect(got?.chatId, 'chat-1');
+    expect(got?.source, 'order');
+    expect(got?.context, {'order_id': '5'});
+  });
+
   test('a bad widget id is an ArgumentError', () async {
     expect(
       () => NiioChat.configure(deploymentId: 'nope', tokenProvider: () async => 'tok'),

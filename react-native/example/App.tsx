@@ -3,7 +3,7 @@
 // own server instead -- see the README.
 import React, { useEffect, useState } from 'react';
 import { Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import NiioChat, { NiioChatThemeName } from 'react-native-niio-chat';
+import NiioChat, { NiioChatOpenOptions, NiioChatThemeName } from 'react-native-niio-chat';
 
 function param(link: string, name: string): string | null {
   const match = link.match(new RegExp(`[?&]${name}=([^&#]*)`));
@@ -18,12 +18,12 @@ export default function App() {
   useEffect(
     () =>
       NiioChat.onEvent((e) =>
-        setEvents((list) => [`${e.type}${e.refresh ? ' (refresh)' : ''}${e.message ? `: ${e.message}` : ''}`, ...list]),
+        setEvents((list) => [`${e.type}${e.refresh ? ' (refresh)' : ''}${e.message ? `: ${e.message}` : ''}${e.chatId ? ` ${e.chatId} ${e.source ?? ''}` : ''}`, ...list]),
       ),
     [],
   );
 
-  async function openChat() {
+  async function openChat(options: NiioChatOpenOptions | null = null) {
     setError(null);
     const text = link.trim();
     const token = param(text, 'token');
@@ -41,7 +41,7 @@ export default function App() {
         theme: (param(text, 'theme') as NiioChatThemeName | null) ?? 'system',
         tokenProvider: async () => token,
       });
-      await NiioChat.open();
+      await NiioChat.open(options);
     } catch (e) {
       setError(String((e as Error)?.message ?? e));
     }
@@ -63,7 +63,21 @@ export default function App() {
         />
         {error && <Text style={styles.error}>{error}</Text>}
         <View style={styles.gap}>
-          <Button title="Chat with us" color="#0F766E" onPress={openChat} disabled={!NiioChat.isSupported} />
+          <Button title="Chat with us" color="#0F766E" onPress={() => openChat()} disabled={!NiioChat.isSupported} />
+        </View>
+        {/* An order's own chat, answered by the agent set for "order". */}
+        <View style={styles.gap}>
+          <Button
+            title="Help with order #1001"
+            onPress={() =>
+              openChat({
+                source: 'order',
+                context: { order_id: '1001' },
+                initialMessage: 'Hi, I want help with my order #1001',
+              })
+            }
+            disabled={!NiioChat.isSupported}
+          />
         </View>
         <View style={styles.gap}>
           <Button

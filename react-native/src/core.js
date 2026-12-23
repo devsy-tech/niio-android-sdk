@@ -55,9 +55,24 @@ export function createNiioChat({ native, platform, makeEmitter }) {
       }
     },
 
-    async open(chatId = null) {
+    /**
+     * open(): the customer's newest chat. open('chat-id'): that chat. Or from a
+     * place in your app: open({ source, context, newChat, initialMessage, chatId }).
+     */
+    async open(target = null) {
       if (!isSupported) throw new Error('Niio chat works on Android and iOS only');
-      await native.open(chatId);
+      const options = target !== null && typeof target === 'object' ? target : { chatId: target };
+      const context = {};
+      for (const [key, value] of Object.entries(options.context ?? {})) {
+        if (value != null) context[key] = String(value);
+      }
+      await native.open({
+        chatId: options.chatId ?? null,
+        source: options.source ?? null,
+        context,
+        newChat: options.newChat === true,
+        initialMessage: options.initialMessage ?? null,
+      });
     },
 
     /**
@@ -128,7 +143,8 @@ export function createNiioChat({ native, platform, makeEmitter }) {
 
     /**
      * Hears what happens in the chat: { type: 'opened' | 'closed' |
-     * 'tokenReceived' | 'tokenFailed' | 'pageFailed', refresh?, message? }.
+     * 'tokenReceived' | 'tokenFailed' | 'pageFailed', refresh?, message? }, or
+     * { type: 'chatStarted', chatId, source, context } for a new chat.
      * Returns a function that stops listening.
      */
     onEvent(listener) {
