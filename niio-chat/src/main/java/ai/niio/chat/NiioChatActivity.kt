@@ -3,6 +3,7 @@ package ai.niio.chat
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -36,7 +37,8 @@ import kotlin.concurrent.thread
  * The widget page talks to its host with messages (the web embed script,
  * niio-widget.js, answers them on a site): "niio-widget-token-request" shortly
  * before its token runs out, "niio-widget-close" from its X, "niio-widget-chat"
- * when it shows a chat and "niio-widget-chat-started" when it starts one.
+ * when it shows a chat, "niio-widget-chat-started" when it starts one and
+ * "niio-widget-action" when the customer taps something the app handles.
  * Loaded as the top page it posts them to itself, so a listener added to the
  * page passes them to [Bridge]; a fresh token goes back the same way.
  */
@@ -54,6 +56,8 @@ class NiioChatActivity : Activity() {
     private var startedChatId: String? = null
     /** A new opening replaces the page: Back closes the chat, not returns to the old one. */
     private var forgetHistory = false
+    /** What the customer tapped, told to the app once this screen is out of its way. */
+    private var afterClosing: NiioChatEvent.Action? = null
     private var pendingMic: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     @Volatile private var refreshing = false
@@ -71,6 +75,7 @@ class NiioChatActivity : Activity() {
         }
         this.config = config
         this.tokenProvider = provider
+        current = this
 
         val dark = isDark()
         val background = if (dark) DARK_BACKGROUND else Color.WHITE
@@ -154,6 +159,8 @@ class NiioChatActivity : Activity() {
             .appendQueryParameter("token", token)
             .appendQueryParameter("deployment", config.deploymentId)
             .appendQueryParameter("theme", config.theme.value)
+            // This SDK hears taps on cards ("niio-widget-action").
+            .appendQueryParameter("actions", "1")
             .apply { config.apiUrl?.let { appendQueryParameter("apiUrl", it) } }
             .apply { chatId?.let { appendQueryParameter("chat", it) } }
             .apply {
@@ -265,17 +272,66 @@ class NiioChatActivity : Activity() {
         @JavascriptInterface
         fun chatStarted(id: String?, source: String?, context: String?) {
             if (id.isNullOrBlank()) return
-            val details = try {
-                JSONObject(context.orEmpty()).let { json -> json.keys().asSequence().associateWith(json::getString) }
-            } catch (e: JSONException) {
-                emptyMap()
-            }
+            val details = textMap(context)
             runOnUiThread {
                 if (id == startedChatId) return@runOnUiThread
                 startedChatId = id
                 NiioChat.emit(NiioChatEvent.ChatStarted(id, source?.takeIf { it.isNotBlank() }, details))
             }
         }
+
+        @JavascriptInterface
+        fun action(name: String?, data: String?, closeChat: Boolean) {
+            if (name.isNullOrBlank()) return
+            val event = NiioChatEvent.Action(name, textMap(data), chatId)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (closeChat) closeThen(event) else NiioChat.emit(event)
+            }
+        }
+    }
+
+    private fun textMap(json: String?): Map<String, String> = try {
+        JSONObject(json.orEmpty()).let { all -> all.keys().asSequence().associateWith(all::getString) }
+    } catch (e: JSONException) {
+        emptyMap()
+    }
+
+    /**
+     * Closes the chat, and tells the app once its own screen is in front again:
+     * until then Android refuses it a change of fragment. If no screen of the
+     * app is underneath, it hears as this one leaves ([onStop]).
+     */
+    private fun closeThen(event: NiioChatEvent.Action) {
+        afterClosing = event
+        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) {
+                if (activity === this@NiioChatActivity) return
+                application.unregisterActivityLifecycleCallbacks(this)
+                // After the rest of its own onResume.
+                activity.window.decorView.post { tellAfterClosing() }
+            }
+            override fun onActivityDestroyed(activity: Activity) {
+                if (activity === this@NiioChatActivity) application.unregisterActivityLifecycleCallbacks(this)
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        })
+        finish()
+    }
+
+    private fun tellAfterClosing() {
+        val event = afterClosing ?: return
+        afterClosing = null
+        NiioChat.emit(event)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isFinishing) tellAfterClosing()
     }
 
     private inner class PageClient : WebViewClient() {
@@ -379,6 +435,7 @@ class NiioChatActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (current === this) current = null
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
     }
@@ -387,6 +444,13 @@ class NiioChatActivity : Activity() {
         internal const val EXTRA_CHAT_ID = "ai.niio.chat.CHAT_ID"
         internal const val EXTRA_OPTIONS = "ai.niio.chat.OPTIONS"
         private const val STATE_CHAT_ID = "ai.niio.chat.SHOWN_CHAT_ID"
+
+        /** The chat screen, in front or under another. */
+        private var current: NiioChatActivity? = null
+
+        internal fun closeOpen() {
+            current?.takeUnless { it.isFinishing }?.finish()
+        }
 
         /** The chat screen while it is in front. */
         @Volatile private var showing: NiioChatActivity? = null
@@ -421,6 +485,9 @@ class NiioChatActivity : Activity() {
                 else if (type === 'niio-widget-close') NiioAndroid.close();
                 else if (type === 'niio-widget-chat') NiioAndroid.chatChanged(String(e.data.chatId || ''));
                 else if (type === 'niio-widget-chat-started') started(e.data);
+                else if (type === 'niio-widget-action') {
+                  NiioAndroid.action(String(e.data.name || ''), JSON.stringify(e.data.data || {}), e.data.closeChat !== false);
+                }
               });
             })();
         """.trimIndent()

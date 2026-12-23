@@ -46,6 +46,11 @@
             android:label="@string/setup_title"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".TappedActivity"
+            android:exported="false"
+            android:label="@string/tapped_title" />
+
         <receiver
             android:name=".ChatAppWidget"
             android:exported="false">

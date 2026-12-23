@@ -108,6 +108,27 @@ void main() {
     expect(got?.context, {'order_id': '5'});
   });
 
+  test('a tapped card arrives with its name and data', () async {
+    NiioChatEvent? got;
+    await NiioChat.configure(deploymentId: _widgetId, tokenProvider: () async => 'tok');
+    NiioChat.onEvent = (event) => got = event;
+    await fromAndroid('onEvent', {
+      'type': 'action',
+      'name': 'open_product',
+      'data': {'product_id': '42'},
+      'chatId': 'chat-1',
+    });
+    expect(got?.type, NiioChatEventType.action);
+    expect(got?.name, 'open_product');
+    expect(got?.data, {'product_id': '42'});
+    expect(got?.chatId, 'chat-1');
+  });
+
+  test('close closes the chat', () async {
+    await NiioChat.close();
+    expect(calls.single.method, 'close');
+  });
+
   test('a bad widget id is an ArgumentError', () async {
     expect(
       () => NiioChat.configure(deploymentId: 'nope', tokenProvider: () async => 'tok'),

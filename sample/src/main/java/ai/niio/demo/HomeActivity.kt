@@ -15,12 +15,36 @@ import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 
+/** A place in an app that opens the chat, and what it tells the SDK. */
+private class Place(val title: String, val detail: String, val options: () -> NiioChatOptions?)
+
 /**
  * The demo store's home screen. Its "Chat with us" button opens the setup
  * screen until the chat is connected, and the chat itself after that.
  */
 class HomeActivity : Activity() {
     private lateinit var settings: Settings
+
+    // In the widget's settings each source can have its own agent. Opening from
+    // the same place again returns to its chat, so a first message is sent once.
+    private val places = listOf(
+        Place("AI assistant", "Source \"ai\"") { NiioChatOptions(source = "ai") },
+        Place("Search for pizza", "Source \"search\": a new chat each time, starting with the search") {
+            NiioChatOptions(source = "search", newChat = true, initialMessage = "pizza")
+        },
+        Place("Live chat support", "Source \"live_chat\", with a first message") {
+            NiioChatOptions(source = "live_chat", initialMessage = "Connect me to a live agent")
+        },
+        Place("Report an issue", "Source \"report\", with a first message") {
+            NiioChatOptions(source = "report", initialMessage = "I would like to report an issue")
+        },
+        Place("Support ticket #501", "Source \"ticket\", with the ticket's id") {
+            NiioChatOptions(source = "ticket", context = mapOf("ticket_id" to "501"))
+        },
+        Place("The last chat started", "Opened by its chat id") {
+            settings.lastChatId?.let { NiioChatOptions(chatId = it) }
+        },
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +70,14 @@ class HomeActivity : Activity() {
         listOf("1001", "1002").forEach { number ->
             window.decorView.findViewWithTag<View>("order:$number").setOnClickListener { helpWithOrder(number) }
         }
+        val list = findViewById<ViewGroup>(R.id.places)
+        places.forEach { place ->
+            val row = layoutInflater.inflate(R.layout.item_place, list, false)
+            row.findViewById<TextView>(R.id.place_title).text = place.title
+            row.findViewById<TextView>(R.id.place_detail).text = place.detail
+            row.setOnClickListener { openChat(place.options()) }
+            list.addView(row)
+        }
 
         // The store itself is only scenery.
         val demo = View.OnClickListener {
@@ -61,19 +93,22 @@ class HomeActivity : Activity() {
         NiioChat.handleIntent(this, intent)
     }
 
-    private fun helpWithOrder(number: String) {
+    private fun helpWithOrder(number: String) = openChat(
+        NiioChatOptions(
+            source = "order",
+            context = mapOf("order_id" to number),
+            initialMessage = "Hi, I want help with my order #$number",
+        ),
+    )
+
+    private fun openChat(options: NiioChatOptions?) {
         if (!NiioChat.isConfigured) {
             startActivity(Intent(this, SetupActivity::class.java))
-            return
+        } else if (options == null) {
+            Toast.makeText(this, "No chat was started yet: open one of the others first", Toast.LENGTH_SHORT).show()
+        } else {
+            NiioChat.open(this, options)
         }
-        NiioChat.open(
-            this,
-            NiioChatOptions(
-                source = "order",
-                context = mapOf("order_id" to number),
-                initialMessage = "Hi, I want help with my order #$number",
-            ),
-        )
     }
 
     /** Android 13+ asks before an app may show notifications. */

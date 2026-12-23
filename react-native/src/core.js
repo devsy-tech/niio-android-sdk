@@ -75,6 +75,12 @@ export function createNiioChat({ native, platform, makeEmitter }) {
       });
     },
 
+    /** Closes the chat if it is open. */
+    async close() {
+      if (!isSupported) return;
+      await native.close();
+    },
+
     /**
      * The phone's Firebase Cloud Messaging token (@react-native-firebase/messaging
      * getToken / onTokenRefresh). Registered with Niio for the configured
@@ -144,7 +150,9 @@ export function createNiioChat({ native, platform, makeEmitter }) {
     /**
      * Hears what happens in the chat: { type: 'opened' | 'closed' |
      * 'tokenReceived' | 'tokenFailed' | 'pageFailed', refresh?, message? }, or
-     * { type: 'chatStarted', chatId, source, context } for a new chat.
+     * { type: 'chatStarted', chatId, source, context } for a new chat, or
+     * { type: 'action', name, data, chatId } when the customer tapped something
+     * your app handles, such as a product.
      * Returns a function that stops listening.
      */
     onEvent(listener) {

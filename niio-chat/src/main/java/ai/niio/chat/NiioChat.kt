@@ -90,6 +90,12 @@ object NiioChat {
         context.startActivity(intent(context, options))
     }
 
+    /** Closes the chat if it is open. */
+    @JvmStatic
+    fun close() {
+        main.post { NiioChatActivity.closeOpen() }
+    }
+
     /** The chat screen's intent: for a notification, a home-screen widget, ... */
     @JvmStatic
     @JvmOverloads

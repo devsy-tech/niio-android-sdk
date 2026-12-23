@@ -46,6 +46,10 @@ enum NiioChatEventType {
   /// and [NiioChatEvent.context].
   chatStarted,
 
+  /// The customer tapped something your app handles, such as a product: see
+  /// [NiioChatEvent.name] and [NiioChatEvent.data].
+  action,
+
   /// The widget page couldn't load.
   pageFailed,
 
@@ -66,6 +70,8 @@ class NiioChatEvent {
     this.chatId,
     this.source,
     this.context = const {},
+    this.name,
+    this.data = const {},
   });
 
   final NiioChatEventType type;
@@ -78,6 +84,8 @@ class NiioChatEvent {
 
   /// For [NiioChatEventType.chatStarted]: the new chat. Keep it with your order
   /// or ticket if you want to open that chat again by its id.
+  ///
+  /// For [NiioChatEventType.action]: the chat it was tapped in.
   final String? chatId;
 
   /// For [NiioChatEventType.chatStarted]: the [NiioChatOptions.source] it was
@@ -88,11 +96,22 @@ class NiioChatEvent {
   /// opened with.
   final Map<String, String> context;
 
+  /// For [NiioChatEventType.action]: which screen of your app to open. Set in
+  /// the Niio portal, on the agent, with its [data].
+  ///
+  /// The chat has closed by now, unless the portal says to leave it open.
+  /// [NiioChat.open] with the same options brings the customer back to it.
+  final String? name;
+
+  /// For [NiioChatEventType.action]: what to open it with, such as a product id.
+  final Map<String, String> data;
+
   @override
   String toString() => 'NiioChatEvent(${type.name}'
       '${refresh ? ', refresh' : ''}${message != null ? ', $message' : ''}'
       '${chatId != null ? ', $chatId' : ''}${source != null ? ', $source' : ''}'
-      '${context.isNotEmpty ? ', $context' : ''})';
+      '${context.isNotEmpty ? ', $context' : ''}'
+      '${name != null ? ', $name' : ''}${data.isNotEmpty ? ', $data' : ''})';
 }
 
 /// What to open the chat on: which of your customer's chats, and what to tell
@@ -218,6 +237,12 @@ class NiioChat {
     }
   }
 
+  /// Closes the chat if it is open.
+  static Future<void> close() async {
+    if (!isSupported) return;
+    await channel.invokeMethod<void>('close');
+  }
+
   /// The phone's Firebase Cloud Messaging token (from `firebase_messaging`).
   /// Pass it at start-up and on `onTokenRefresh`; it is registered with Niio
   /// for the configured widget and customer.
@@ -315,6 +340,8 @@ class NiioChat {
             chatId: args['chatId'] as String?,
             source: args['source'] as String?,
             context: Map<String, String>.from(args['context'] as Map? ?? const {}),
+            name: args['name'] as String?,
+            data: Map<String, String>.from(args['data'] as Map? ?? const {}),
           ));
         }
         return null;

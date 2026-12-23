@@ -15,6 +15,7 @@ function fakeNative() {
     setPushToken: async (t) => native.calls.push(['setPushToken', t]),
     handlePush: async (d) => { native.calls.push(['handlePush', d]); return true; },
     handleNotificationTap: async (d) => { native.calls.push(['handleNotificationTap', d]); return true; },
+    close: async () => native.calls.push(['close']),
     reset: async () => native.calls.push(['reset']),
     isConfigured: async () => true,
     provideToken: (id, token, error) => native.answers.push({ id, token, error }),
@@ -94,6 +95,22 @@ test('chat events reach onEvent until unsubscribed', async () => {
   assert.deepEqual(seen, ['opened']);
 });
 
+test('a tapped card arrives with its name and data', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'ios', makeEmitter });
+  const tapped = { type: 'action', name: 'open_product', data: { product_id: '42' }, chatId: 'chat-1' };
+  let got;
+  chat.onEvent((e) => { got = e; });
+  await native.send('NiioChatEvent', tapped);
+  assert.deepEqual(got, tapped);
+});
+
+test('close closes the chat', async () => {
+  const { native, makeEmitter } = fakeNative();
+  await createNiioChat({ native, platform: 'android', makeEmitter }).close();
+  assert.deepEqual(native.calls, [['close']]);
+});
+
 test('on iOS it works like Android', async () => {
   const { native, makeEmitter } = fakeNative();
   const chat = createNiioChat({ native, platform: 'ios', makeEmitter });
@@ -108,6 +125,7 @@ test('elsewhere nothing reaches native code and open() says why', async () => {
   const chat = createNiioChat({ native, platform: 'web', makeEmitter });
   assert.equal(chat.isSupported, false);
   await chat.configure({ deploymentId: WIDGET, tokenProvider: async () => 't' });
+  await chat.close();
   await chat.reset();
   assert.equal(await chat.isConfigured(), false);
   assert.equal(await chat.nativeVersionAsync(), null);

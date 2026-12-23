@@ -127,8 +127,16 @@
                     android:textSize="14sp" android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Filled in by HomeActivity: every way an app opens the chat -->
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginTop="24dp" android:layout_marginBottom="12dp"
+                android:text="Open the chat from" android:textColor="#0F172A"
+                android:textSize="17sp" android:textStyle="bold" />
+            <LinearLayout android:id="@+id/places" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:layout_marginBottom="12dp"
                 android:text="Shop by category" android:textColor="#0F172A"
                 android:textSize="17sp" android:textStyle="bold" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"

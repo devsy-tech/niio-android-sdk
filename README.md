@@ -151,7 +151,40 @@ NiioChat.listener = NiioChatListener { event ->
 }
 ```
 
-## 6. Push notifications (optional)
+## 6. Open your screens from the chat (optional)
+
+The product and restaurant cards the agent shows can open a screen of your app. In the
+portal, open the agent → **Tools → Tool Display → Carousels → When a customer taps a
+card** → *Send an event*, and set:
+
+- **Event name**, such as `open_product`: your app decides which screen that is.
+- **Data**: names of your choosing, each filled from a field of the tapped item (its id,
+  its restaurant's id...) or with the same text every time. Values arrive as text.
+
+Your app hears it as an event (`NiioChat.listener` holds one listener, so handle every event you use in
+the same one):
+
+```kotlin
+NiioChat.listener = NiioChatListener { event ->
+    if (event is NiioChatEvent.Action) when (event.name) {
+        "open_product" -> openProduct(event.data["product_id"])
+        "open_restaurant" -> openRestaurant(event.data["restaurant_id"])
+    }
+}
+```
+
+- **The chat closes first**, then your app gets the event, with its own screen back in
+  front. Turn *Close the chat first* off in the portal if your app shows its screen over
+  the chat.
+- **Going back.** `NiioChat.open` with the same options (or none) returns to the same chat.
+- **Names you don't know.** Ignore them: more can be added in the portal without an app
+  update.
+- **Values come from the chat page.** Look the item up by its id, as you would for any
+  link into your app; don't take a price or a permission from them.
+- A card can also open a link instead: a web page, a phone number (`tel:`) or your app's
+  own scheme. Those need no code here.
+
+## 7. Push notifications (optional)
 
 When support or the AI replies while the customer is out of the chat, their phone
 gets a notification; tapping it opens that chat. Niio sends it with **your app's
@@ -214,12 +247,13 @@ override fun onNewIntent(intent: Intent) {
 | `NiioChat.configure(context, config, tokenProvider)` | Call again to change widget or customer. |
 | `NiioChat.open(context, chatId)` / `NiioChat.intent(context, chatId)` | `chatId` is optional (the customer's newest chat). The intent is for notifications, shortcuts and home-screen widgets. |
 | `NiioChat.open(context, options)` / `NiioChat.intent(context, options)` | From a place in your app: `NiioChatOptions(source, context, newChat, initialMessage, chatId)`. Throws `IllegalArgumentException` for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
+| `NiioChat.close()` | Closes the chat if it is open. |
 | `NiioChat.setPushToken(context, token)` | The phone's Firebase token. |
 | `NiioChat.handlePush(context, data)` | A Firebase message while the app is open. False if it isn't Niio's. |
 | `NiioChat.handleIntent(context, intent)` | Opens the chat a tapped notification is for. False if it isn't one. |
 | `NiioChat.reset()` | Forgets the configuration and the widget's stored data, and unregisters the phone from push notifications. |
 | `NiioChat.isConfigured` | |
-| `NiioChat.listener` | `NiioChatEvent`s on the main thread: `Opened`, `Closed`, `TokenReceived`, `TokenFailed`, `ChatStarted`, `PageFailed`, `PushRegistered`, `PushRegistrationFailed`. |
+| `NiioChat.listener` | `NiioChatEvent`s on the main thread: `Opened`, `Closed`, `TokenReceived`, `TokenFailed`, `ChatStarted`, `Action`, `PageFailed`, `PushRegistered`, `PushRegistrationFailed`. |
 
 **Permissions.** The SDK adds `INTERNET`, `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` to
 your manifest. The microphone is asked for only when the customer first records a voice
@@ -245,7 +279,9 @@ on this SDK. Download its APK from the [latest release](../../releases/latest).
 
 To try a widget: tap **Chat with us**, then **Scan QR**, and scan the QR code from
 **Deploy → Android → Show QR code** in the portal. The QR token lasts a day.
-**Get help** on an order then opens that order's own chat, with `source = "order"`.
+**Get help** on an order then opens that order's own chat, with `source = "order"`;
+**Open the chat from** has the other sources, first messages and opening a chat by its
+id. A tapped card that sends an event opens a screen with the event's name and data.
 **Disconnect** (top bar) goes back to the setup screen.
 
 ## Building

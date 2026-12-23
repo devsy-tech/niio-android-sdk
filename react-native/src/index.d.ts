@@ -32,6 +32,7 @@ export interface NiioChatEvent {
     | 'tokenReceived'
     | 'tokenFailed'
     | 'chatStarted'
+    | 'action'
     | 'pageFailed'
     | 'pushRegistered'
     | 'pushRegistrationFailed';
@@ -39,12 +40,24 @@ export interface NiioChatEvent {
   refresh?: boolean;
   /** For failures: what went wrong. */
   message?: string;
-  /** For chatStarted: the new chat. Keep it with your order or ticket to open that chat again by its id. */
+  /**
+   * For chatStarted: the new chat. Keep it with your order or ticket to open
+   * that chat again by its id. For action: the chat it was tapped in.
+   */
   chatId?: string;
   /** For chatStarted: the source it was opened with. */
   source?: string | null;
   /** For chatStarted: the context it was opened with. */
   context?: Record<string, string>;
+  /**
+   * For action: which screen of your app to open. Set in the Niio portal, on
+   * the agent, with its data. The chat has closed by now, unless the portal
+   * says to leave it open; open() with the same options brings the customer
+   * back to it.
+   */
+  name?: string;
+  /** For action: what to open it with, such as a product id. */
+  data?: Record<string, string>;
 }
 
 /**
@@ -85,6 +98,8 @@ export interface NiioChatApi {
   configure(options: NiioChatConfigureOptions): Promise<void>;
   /** Opens the chat: that chat id, or the customer's newest; or from a place in your app. Configure first. */
   open(target?: string | NiioChatOpenOptions | null): Promise<void>;
+  /** Closes the chat if it is open. */
+  close(): Promise<void>;
   /** The phone's Firebase token; registered with Niio for the configured widget and customer. */
   setPushToken(token: string | null | undefined): Promise<void>;
   /** Whether a Firebase message's data is a Niio reply notification. */

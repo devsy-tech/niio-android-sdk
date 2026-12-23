@@ -73,6 +73,9 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
             } else {
                 result(FlutterError(code: "niio_error", message: "No screen to show the chat on", details: nil))
             }
+        case "close":
+            NiioChat.close()
+            result(nil)
         case "reset":
             NiioChat.reset()
             result(nil)
@@ -128,6 +131,11 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
             data["chatId"] = chatId
             if let source { data["source"] = source }
             data["context"] = context
+        case .action(let name, let values, let chatId):
+            data["type"] = "action"
+            data["name"] = name
+            data["data"] = values
+            if let chatId { data["chatId"] = chatId }
         case .pageFailed(let description):
             data["type"] = "pageFailed"
             data["message"] = description
