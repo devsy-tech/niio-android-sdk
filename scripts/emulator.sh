@@ -5,6 +5,10 @@ sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?}}"
 tools="$sdk/cmdline-tools/latest/bin"
 image="system-images;android-34;google_apis;x86_64"
 out="${RUNNER_TEMP:-/tmp}"
+# avdmanager and the emulator look for virtual phones in different places on
+# some runners: name one for both.
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 
 # Runners have KVM, but only for root until this rule.
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
