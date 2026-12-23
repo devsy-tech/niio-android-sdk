@@ -100,7 +100,8 @@ class NiioChatEvent {
   /// the Niio portal, on the agent, with its [data].
   ///
   /// The chat has closed by now, unless the portal says to leave it open.
-  /// [NiioChat.open] with the same options brings the customer back to it.
+  /// [NiioChat.open] with its [chatId] brings the customer back to it as they
+  /// left it.
   final String? name;
 
   /// For [NiioChatEventType.action]: what to open it with, such as a product id.
@@ -138,8 +139,8 @@ class NiioChatOptions {
   });
 
   /// Where in your app the chat is opened from: 'order', 'ticket', 'search'...
-  /// It picks the agent (portal: the widget's settings). Up to 50 letters,
-  /// digits, `-`, `_` and `.`; upper and lower case are the same.
+  /// The agent reads it. Up to 50 letters, digits, `-`, `_` and `.`; upper and
+  /// lower case are the same.
   final String? source;
 
   /// What it is about, for the agent to read, such as an order id: up to 20

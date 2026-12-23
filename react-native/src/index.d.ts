@@ -52,8 +52,8 @@ export interface NiioChatEvent {
   /**
    * For action: which screen of your app to open. Set in the Niio portal, on
    * the agent, with its data. The chat has closed by now, unless the portal
-   * says to leave it open; open() with the same options brings the customer
-   * back to it.
+   * says to leave it open; open({ chatId }) brings the customer back to it as
+   * they left it.
    */
   name?: string;
   /** For action: what to open it with, such as a product id. */
@@ -68,9 +68,9 @@ export interface NiioChatEvent {
  */
 export interface NiioChatOpenOptions {
   /**
-   * Where in your app the chat is opened from: 'order', 'ticket', 'search'... It
-   * picks the agent (portal: the widget's settings). Up to 50 letters, digits,
-   * '-', '_' and '.'; upper and lower case are the same.
+   * Where in your app the chat is opened from: 'order', 'ticket', 'search'... The
+   * agent reads it. Up to 50 letters, digits, '-', '_' and '.'; upper and
+   * lower case are the same.
    */
   source?: string | null;
   /**

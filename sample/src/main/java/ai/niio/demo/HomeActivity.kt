@@ -25,8 +25,8 @@ private class Place(val title: String, val detail: String, val options: () -> Ni
 class HomeActivity : Activity() {
     private lateinit var settings: Settings
 
-    // In the widget's settings each source can have its own agent. Opening from
-    // the same place again returns to its chat, so a first message is sent once.
+    // Each source has its own chat. Opening from the same place again returns to
+    // it, so a first message is sent once.
     private val places = listOf(
         Place("AI assistant", "Source \"ai\"") { NiioChatOptions(source = "ai") },
         Place("Search for pizza", "Source \"search\": a new chat each time, starting with the search") {
@@ -65,8 +65,7 @@ class HomeActivity : Activity() {
         }
         findViewById<View>(R.id.disconnect).setOnClickListener { confirmDisconnect() }
 
-        // "Get help" on an order: that order's own chat, answered by the agent
-        // set for the source "order" in the widget's settings.
+        // "Get help" on an order: that order's own chat.
         listOf("1001", "1002").forEach { number ->
             window.decorView.findViewWithTag<View>("order:$number").setOnClickListener { helpWithOrder(number) }
         }

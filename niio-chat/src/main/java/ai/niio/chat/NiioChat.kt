@@ -67,13 +67,21 @@ object NiioChat {
         this.tokenProvider = tokenProvider
         val app = context.applicationContext
         appContext = app
+        onMain { ChatPage.forget() }
         NiioPush.ensureChannel(app)
         NiioPush.registerAsync(app)
         // A notification was tapped before the app configured: open it now.
         NiioPush.openPending(context)
     }
 
-    /** Opens the chat: [chatId] (from a notification), or the customer's newest. [configure] first. */
+    /**
+     * Opens the chat: [chatId] (from a notification), or the customer's newest.
+     * [configure] first.
+     *
+     * A chat that closed in the last ten minutes comes back as the customer
+     * left it, without loading again: with its [chatId], or opened the way it
+     * was then.
+     */
     @JvmStatic
     @JvmOverloads
     fun open(context: Context, chatId: String? = null) {
@@ -177,6 +185,7 @@ object NiioChat {
         NiioPush.pendingChatId = null
         config = null
         tokenProvider = null
+        onMain { ChatPage.forget() }
         if (widgetUrl != null) {
             val origin = Uri.parse(widgetUrl).let { "${it.scheme}://${it.encodedAuthority}" }
             WebStorage.getInstance().deleteOrigin(origin)
@@ -187,7 +196,10 @@ object NiioChat {
 
     internal fun emit(event: NiioChatEvent) {
         val target = listener ?: return
-        if (Looper.myLooper() == Looper.getMainLooper()) target.onEvent(event)
-        else main.post { target.onEvent(event) }
+        onMain { target.onEvent(event) }
+    }
+
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
     }
 }

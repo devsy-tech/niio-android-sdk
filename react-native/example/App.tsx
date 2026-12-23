@@ -68,7 +68,7 @@ export default function App() {
         <View style={styles.gap}>
           <Button title="Chat with us" color="#0F766E" onPress={() => openChat()} disabled={!NiioChat.isSupported} />
         </View>
-        {/* An order's own chat, answered by the agent set for "order". */}
+        {/* An order's own chat. */}
         <View style={styles.gap}>
           <Button
             title="Help with order #1001"

@@ -18,8 +18,8 @@ import org.json.JSONObject
  * from that same place about that same thing, and starts one if there is none.
  *
  * @param source where in your app the chat is opened from: "order", "ticket",
- *   "search"... It picks the agent (portal: the widget's settings). Up to 50
- *   letters, digits, `-`, `_` and `.`; upper and lower case are the same.
+ *   "search"... The agent reads it. Up to 50 letters, digits, `-`, `_` and `.`;
+ *   upper and lower case are the same.
  * @param context what it is about, for the agent to read, such as an order id.
  *   Up to 20 entries; a value is cut at 500 characters and blank ones are left
  *   out. The agent treats it as unverified: anyone can change what an app sends.

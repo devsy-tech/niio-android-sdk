@@ -95,7 +95,7 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.chat_bubble_outline),
               label: const Text('Chat with us'),
             ),
-            // An order's own chat, answered by the agent set for "order".
+            // An order's own chat.
             OutlinedButton(
               onPressed: NiioChat.isSupported
                   ? () => _openChat(const NiioChatOptions(

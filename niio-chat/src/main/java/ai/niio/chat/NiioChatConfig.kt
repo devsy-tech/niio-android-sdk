@@ -90,8 +90,8 @@ sealed class NiioChatEvent {
      * portal, on the agent. [chatId] is the chat it was tapped in.
      *
      * The chat has closed by now, and your own screen is back in front, unless
-     * the portal says to leave it open. [NiioChat.open] with the same options
-     * brings the customer back to it.
+     * the portal says to leave it open. [NiioChat.open] with this [chatId]
+     * brings the customer back to it as they left it.
      */
     data class Action(
         val name: String,
