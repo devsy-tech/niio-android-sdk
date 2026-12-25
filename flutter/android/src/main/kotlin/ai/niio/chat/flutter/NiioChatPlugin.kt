@@ -112,6 +112,10 @@ class NiioChatPlugin :
                     NiioChat.open(activity ?: requireNotNull(context), options)
                     result.success(null)
                 }
+                "close" -> {
+                    NiioChat.close()
+                    result.success(null)
+                }
                 "setPushToken" -> {
                     NiioChat.setPushToken(requireNotNull(context), call.argument<String>("token"))
                     result.success(null)
@@ -153,6 +157,12 @@ class NiioChatPlugin :
                 "chatId" to event.chatId,
                 "source" to event.source,
                 "context" to event.context,
+            )
+            is NiioChatEvent.Action -> mapOf(
+                "type" to "action",
+                "name" to event.name,
+                "data" to event.data,
+                "chatId" to event.chatId,
             )
             is NiioChatEvent.PageFailed -> mapOf("type" to "pageFailed", "message" to event.description)
             NiioChatEvent.PushRegistered -> mapOf("type" to "pushRegistered")

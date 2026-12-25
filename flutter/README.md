@@ -25,7 +25,7 @@ dependencies:
     git:
       url: https://github.com/devsy-tech/niio-android-sdk.git
       path: flutter
-      ref: 1.5.0
+      ref: 1.5.1
 ```
 
 The SDK needs Android 8.0 or newer, so in `android/app/build.gradle` (or
@@ -80,7 +80,7 @@ Events, for logging or analytics:
 
 ```dart
 NiioChat.onEvent = (event) => debugPrint('$event');
-// event.type: opened, closed, tokenReceived, tokenFailed, chatStarted, pageFailed,
+// event.type: opened, closed, tokenReceived, tokenFailed, chatStarted, action, pageFailed,
 //             pushRegistered, pushRegistrationFailed
 ```
 
@@ -88,7 +88,7 @@ NiioChat.onEvent = (event) => debugPrint('$event');
 ## Open it from an order, a ticket, search... (optional)
 
 Say where the chat is opened from and what it is about, and each place gets its own
-chat and its own agent:
+chat:
 
 ```dart
 await NiioChat.open(options: NiioChatOptions(
@@ -100,15 +100,12 @@ await NiioChat.open(options: NiioChatOptions(
 
 | Option | |
 |---|---|
-| `source` | Where in your app the chat is opened from: `order`, `ticket`, `search`... It picks the agent. |
+| `source` | Where in your app the chat is opened from: `order`, `ticket`, `search`... The agent sees it. |
 | `context` | What it is about, such as an order id. The agent sees it. Up to 20 short values. |
 | `newChat` | Start another chat even if the customer has one from there. |
 | `initialMessage` | Sent as the customer's own first message, once, and only in a chat where nothing has been said yet. |
 | `chatId` | Open this chat, one you kept. If it isn't this customer's any more, the other options decide. |
 
-- **Which agent answers.** In the portal, open the widget's settings → General → *Other
-  agents by source* and pick an agent for each `source` your app uses. Chats from any
-  other place go to the widget's own chat agent.
 - **Which chat opens.** The customer's latest chat with the same `source` *and* `context`,
   so a second tap on the same order goes back to its chat. If there is none, a new one
   starts. Without options, `open` shows the customer's newest chat, wherever it was
@@ -126,6 +123,46 @@ NiioChat.onEvent = (event) {
   }
 };
 ```
+
+## Open your screens from the chat (optional)
+
+The product and restaurant cards the agent shows can open a screen of your app. In the
+portal, open the agent → **Tools → Tool Display → Carousels → When a customer taps a
+card** → *Send an event*, and set:
+
+- **Event name**, such as `open_product`: your app decides which screen that is.
+- **Data**: names of your choosing, each filled from a field of the tapped item (its id,
+  its restaurant's id...) or with the same text every time. Values arrive as text.
+
+Your app hears it as an event (`NiioChat.onEvent` holds one listener, so handle every event you use in
+the same one):
+
+```dart
+NiioChat.onEvent = (event) {
+  if (event.type == NiioChatEventType.action) {
+    switch (event.name) {
+      case 'open_product':
+        openProduct(event.data['product_id']);
+      case 'open_restaurant':
+        openRestaurant(event.data['restaurant_id']);
+    }
+  }
+};
+```
+
+- **The chat closes first**, then your app gets the event, with its own screen back in
+  front. Turn *Close the chat first* off in the portal if your app shows its screen over
+  the chat.
+- **Going back.** Open the event's `chatId` and the customer is back in that chat as they
+  left it, without loading it again. The SDK keeps a closed chat for ten minutes, unless
+  the phone runs short of memory or a call was going on in it. After that the same chat
+  loads afresh.
+- **Names you don't know.** Ignore them: more can be added in the portal without an app
+  update.
+- **Values come from the chat page.** Look the item up by its id, as you would for any
+  link into your app; don't take a price or a permission from them.
+- A card can also open a link instead: a web page, a phone number (`tel:`) or your app's
+  own scheme. Those need no code here.
 
 ## Push notifications (optional)
 

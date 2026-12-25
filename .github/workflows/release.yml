@@ -42,7 +42,7 @@ jobs:
       - name: Build the demo app
         run: |
           ./gradlew :sample:assembleDebug -PsdkVersion=${{ github.ref_name }} --console=plain
-          cp sample/build/outputs/apk/debug/sample-debug.apk niio-demo-mart-${{ github.ref_name }}.apk
+          cp sample/build/outputs/apk/debug/sample-debug.apk niio-${{ github.ref_name }}.apk
 
       - name: Pack the React Native package
         working-directory: react-native
@@ -51,6 +51,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            niio-demo-mart-${{ github.ref_name }}.apk
+            niio-${{ github.ref_name }}.apk
             react-native/react-native-niio-chat-${{ github.ref_name }}.tgz
           generate_release_notes: true

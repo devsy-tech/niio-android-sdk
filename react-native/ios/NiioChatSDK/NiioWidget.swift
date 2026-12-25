@@ -6,9 +6,10 @@ import Foundation
 /// The page talks to its host with messages (the web embed script answers
 /// them on a website): "niio-widget-token-request" shortly before its token
 /// runs out, "niio-widget-close" from its X, "niio-widget-chat" when it shows
-/// a chat and "niio-widget-chat-started" when it starts one. Loaded as the top
-/// page it posts them to itself, so a listener added to the page passes them to
-/// the app; a fresh token goes back the same way.
+/// a chat, "niio-widget-chat-started" when it starts one and
+/// "niio-widget-action" when the customer taps something the app handles.
+/// Loaded as the top page it posts them to itself, so a listener added to the
+/// page passes them to the app; a fresh token goes back the same way.
 enum NiioWidget {
     /// The name the page's messages arrive under (`window.webkit.messageHandlers.niio`).
     static let handlerName = "niio"
@@ -23,6 +24,8 @@ enum NiioWidget {
             URLQueryItem(name: "token", value: token),
             URLQueryItem(name: "deployment", value: config.deploymentId),
             URLQueryItem(name: "theme", value: config.theme.rawValue),
+            // This SDK hears taps on cards ("niio-widget-action").
+            URLQueryItem(name: "actions", value: "1"),
         ]
         if let api = config.apiURL { items.append(URLQueryItem(name: "apiUrl", value: api.absoluteString)) }
         if let chat = chatId?.trimmingCharacters(in: .whitespacesAndNewlines), !chat.isEmpty {
@@ -47,6 +50,13 @@ enum NiioWidget {
                             context: body["context"] as? [String: String] ?? [:])
     }
 
+    /// What a "niio-widget-action" message says, or nil if it has no name.
+    static func action(_ body: [String: Any], chatId: String?) -> NiioChatEvent? {
+        guard let name = body["name"] as? String, !name.isEmpty else { return nil }
+        let data = (body["data"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
+        return .action(name: name, data: data, chatId: chatId)
+    }
+
     /// A JWT: three dot-separated parts.
     static func isSessionToken(_ text: String) -> Bool {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
@@ -65,6 +75,24 @@ enum NiioWidget {
         "window.postMessage({type:'niio-widget-token',token:\(jsString(token))},'*');"
     }
 
+    /// The screen closed: the page says whether it can be kept (niio-frontend,
+    /// src/app/widget/page.jsx). One that doesn't know how can't be.
+    static let sleepScript = "!!(window.niioWidgetPage && window.niioWidgetPage.sleep())"
+    /// The kept page is on screen again.
+    static let wakeScript = "window.niioWidgetPage && window.niioWidgetPage.wake(); null"
+
+    /// Whether a page opened one way, and now on the chat `onPage`, already
+    /// shows what is asked for: that chat, or the one the same options led to
+    /// (`openedOn`). Never for options that start a new chat.
+    static func isSameChat(asked: (chatId: String?, options: NiioChatOptions?),
+                           opened: (chatId: String?, options: NiioChatOptions?),
+                           openedOn: String, onPage: String) -> Bool {
+        let wants = asked.options?.json
+        if wants != nil, wants != opened.options?.json || asked.options?.newChat == true { return false }
+        if let chatId = asked.chatId { return chatId == onPage }
+        return opened.chatId == nil && wants == opened.options?.json && openedOn == onPage
+    }
+
     /// Passes the page's messages to the app.
     static let listenerScript = """
     (function () {
@@ -78,6 +106,8 @@ enum NiioWidget {
         else if (type === 'niio-widget-chat') host.postMessage({ type: type, chatId: String(e.data.chatId || '') });
         else if (type === 'niio-widget-chat-started') {
           host.postMessage({ type: type, chatId: String(e.data.chatId || ''), source: String(e.data.source || ''), context: e.data.context || {} });
+        } else if (type === 'niio-widget-action') {
+          host.postMessage({ type: type, name: String(e.data.name || ''), data: e.data.data || {}, closeChat: e.data.closeChat !== false });
         }
       });
     })();

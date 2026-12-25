@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            style="@style/Hint"
+            android:layout_marginTop="0dp"
+            android:text="A card was tapped in the chat. A real app opens its own screen for this event." />
+
+        <TextView
+            style="@style/Label"
+            android:text="Event" />
+
+        <TextView
+            android:id="@+id/tapped_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textIsSelectable="true"
+            android:textSize="18sp" />
+
+        <TextView
+            style="@style/Label"
+            android:text="Data" />
+
+        <TextView
+            android:id="@+id/tapped_data"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textIsSelectable="true"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/back_to_chat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Back to the chat" />
+    </LinearLayout>
+</ScrollView>

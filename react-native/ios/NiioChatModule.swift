@@ -92,6 +92,14 @@ final class NiioChatModule: RCTEventEmitter {
         }
     }
 
+    @objc(close:rejecter:)
+    func close(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+        Task { @MainActor in
+            NiioChat.close()
+            resolve(nil)
+        }
+    }
+
     @objc(reset:rejecter:)
     func reset(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         Task { @MainActor in
@@ -173,6 +181,11 @@ final class NiioChatModule: RCTEventEmitter {
             data["chatId"] = chatId
             if let source { data["source"] = source }
             data["context"] = context
+        case .action(let name, let values, let chatId):
+            data["type"] = "action"
+            data["name"] = name
+            data["data"] = values
+            if let chatId { data["chatId"] = chatId }
         case .pageFailed(let description):
             data["type"] = "pageFailed"
             data["message"] = description

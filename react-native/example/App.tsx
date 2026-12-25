@@ -2,7 +2,7 @@
 // "Open on phone"), then open the chat. A real app gets its tokens from its
 // own server instead -- see the README.
 import React, { useEffect, useState } from 'react';
-import { Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import NiioChat, { NiioChatOpenOptions, NiioChatThemeName } from 'react-native-niio-chat';
 
 function param(link: string, name: string): string | null {
@@ -17,9 +17,12 @@ export default function App() {
 
   useEffect(
     () =>
-      NiioChat.onEvent((e) =>
-        setEvents((list) => [`${e.type}${e.refresh ? ' (refresh)' : ''}${e.message ? `: ${e.message}` : ''}${e.chatId ? ` ${e.chatId} ${e.source ?? ''}` : ''}`, ...list]),
-      ),
+      NiioChat.onEvent((e) => {
+        const data = Object.entries(e.data ?? {}).map(([key, value]) => `${key}: ${value}`).join('\n');
+        setEvents((list) => [`${e.type}${e.refresh ? ' (refresh)' : ''}${e.message ? `: ${e.message}` : ''}${e.name ? ` ${e.name} ${data}` : ''}${e.chatId ? ` ${e.chatId} ${e.source ?? ''}` : ''}`, ...list]);
+        // A tapped card. A real app opens the screen its name stands for.
+        if (e.type === 'action') Alert.alert(`Opened from the chat: ${e.name}`, data || 'No data');
+      }),
     [],
   );
 
@@ -65,7 +68,7 @@ export default function App() {
         <View style={styles.gap}>
           <Button title="Chat with us" color="#0F766E" onPress={() => openChat()} disabled={!NiioChat.isSupported} />
         </View>
-        {/* An order's own chat, answered by the agent set for "order". */}
+        {/* An order's own chat. */}
         <View style={styles.gap}>
           <Button
             title="Help with order #1001"

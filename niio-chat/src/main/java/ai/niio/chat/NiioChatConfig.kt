@@ -83,6 +83,22 @@ sealed class NiioChatEvent {
         val context: Map<String, String>,
     ) : NiioChatEvent()
 
+    /**
+     * The customer tapped something in the chat that your app handles, such as
+     * a product: open the screen [name] stands for, with [data] (its id...).
+     * Which cards do this, their names and their data are set in the Niio
+     * portal, on the agent. [chatId] is the chat it was tapped in.
+     *
+     * The chat has closed by now, and your own screen is back in front, unless
+     * the portal says to leave it open. [NiioChat.open] with this [chatId]
+     * brings the customer back to it as they left it.
+     */
+    data class Action(
+        val name: String,
+        val data: Map<String, String>,
+        val chatId: String?,
+    ) : NiioChatEvent()
+
     /** The widget page couldn't load. */
     data class PageFailed(val description: String) : NiioChatEvent()
 

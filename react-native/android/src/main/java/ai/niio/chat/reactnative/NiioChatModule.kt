@@ -118,6 +118,12 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
+    fun close(promise: Promise) {
+        NiioChat.close()
+        promise.resolve(null)
+    }
+
+    @ReactMethod
     fun reset(promise: Promise) {
         NiioChat.reset()
         promise.resolve(null)
@@ -178,6 +184,12 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
                 data.putString("chatId", event.chatId)
                 data.putString("source", event.source)
                 data.putMap("context", Arguments.createMap().apply { event.context.forEach { (k, v) -> putString(k, v) } })
+            }
+            is NiioChatEvent.Action -> {
+                data.putString("type", "action")
+                data.putString("name", event.name)
+                data.putMap("data", Arguments.createMap().apply { event.data.forEach { (k, v) -> putString(k, v) } })
+                data.putString("chatId", event.chatId)
             }
             is NiioChatEvent.PageFailed -> {
                 data.putString("type", "pageFailed")

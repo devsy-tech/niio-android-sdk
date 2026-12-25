@@ -45,6 +45,11 @@ class Settings(context: Context) {
         get() = prefs.getString("pastedToken", "")!!
         set(v) = prefs.edit().putString("pastedToken", v.trim()).apply()
 
+    /** The last chat that was started, to open it again by its id. */
+    var lastChatId: String?
+        get() = prefs.getString("lastChatId", null)
+        set(v) = prefs.edit().putString("lastChatId", v).apply()
+
     /** Set once the chat is configured (QR, link or by hand); Disconnect clears it. */
     var connected: Boolean
         get() = prefs.getBoolean("connected", false)
@@ -62,6 +67,7 @@ class Settings(context: Context) {
             .putBoolean("connected", false)
             .remove("pastedToken")
             .remove("apiKey")
+            .remove("lastChatId")
             .apply()
     }
 
@@ -118,6 +124,7 @@ fun describe(event: NiioChatEvent): String = when (event) {
         "${if (event.refresh) "Token refresh" else "Token"} failed: ${event.error.message}"
     is NiioChatEvent.ChatStarted ->
         "Chat started: ${event.chatId}, from ${event.source ?: "no source"} ${event.context.ifEmpty { "" }}".trim()
+    is NiioChatEvent.Action -> "Tapped: ${event.name} ${event.data.ifEmpty { "" }}".trim()
     is NiioChatEvent.PageFailed -> "Page failed: ${event.description}"
     NiioChatEvent.PushRegistered -> "Registered for push notifications"
     is NiioChatEvent.PushRegistrationFailed -> "Push registration failed: ${event.error.message}"

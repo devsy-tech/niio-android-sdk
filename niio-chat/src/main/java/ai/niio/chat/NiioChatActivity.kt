@@ -1,8 +1,8 @@
 package ai.niio.chat
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,50 +15,24 @@ import android.util.Log
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
-import org.json.JSONException
-import org.json.JSONObject
-import java.util.UUID
-import kotlin.concurrent.thread
 
-/**
- * The Niio chat widget, full screen in a WebView.
- *
- * The widget page talks to its host with messages (the web embed script,
- * niio-widget.js, answers them on a site): "niio-widget-token-request" shortly
- * before its token runs out, "niio-widget-close" from its X, "niio-widget-chat"
- * when it shows a chat and "niio-widget-chat-started" when it starts one.
- * Loaded as the top page it posts them to itself, so a listener added to the
- * page passes them to [Bridge]; a fresh token goes back the same way.
- */
+/** The Niio chat, full screen: the widget page ([ChatPage]) and what it needs of an activity. */
 class NiioChatActivity : Activity() {
     private lateinit var config: NiioChatConfig
     private lateinit var tokenProvider: NiioTokenProvider
-    private lateinit var web: WebView
-    private var currentToken: String? = null
-    /** The chat the page shows (it says so with "niio-widget-chat"). */
-    @Volatile private var chatId: String? = null
-    /** What the app asked for ([NiioChatOptions.toJson]), and an id for this one opening. */
-    private var options: String? = null
-    private var openId = UUID.randomUUID().toString()
-    /** The last chat the app was told was started: the page may say it twice. */
-    private var startedChatId: String? = null
-    /** A new opening replaces the page: Back closes the chat, not returns to the old one. */
-    private var forgetHistory = false
+    private lateinit var root: FrameLayout
+    private var page: ChatPage? = null
+    /** What the customer tapped, told to the app once this screen is out of its way. */
+    private var afterClosing: NiioChatEvent.Action? = null
     private var pendingMic: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
-    @Volatile private var refreshing = false
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val config = NiioChat.config
@@ -71,44 +45,52 @@ class NiioChatActivity : Activity() {
         }
         this.config = config
         this.tokenProvider = provider
+        current = this
 
         val dark = isDark()
-        val background = if (dark) DARK_BACKGROUND else Color.WHITE
-        web = WebView(this).apply {
-            setBackgroundColor(background)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            settings.setSupportMultipleWindows(false)
-            addJavascriptInterface(Bridge(), "NiioAndroid")
-            webViewClient = PageClient()
-            webChromeClient = ChromeClient()
-        }
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(background)
-            addView(web, FrameLayout.LayoutParams(-1, -1))
-        }
+        root = FrameLayout(this).apply { setBackgroundColor(background(dark)) }
         setContentView(root)
         drawBehindSystemBars(root, dark)
 
         NiioChat.emit(NiioChatEvent.Opened)
-        chatId = intent.getStringExtra(EXTRA_CHAT_ID)
-        options = intent.getStringExtra(EXTRA_OPTIONS)
         // Android restored the screen: back to the chat it showed, without
         // starting another or sending the first message again.
-        savedInstanceState?.getString(STATE_CHAT_ID)?.let {
-            chatId = it
-            options = NiioChatOptions.afterOpening(options)
-        }
-        fetchToken(refresh = false) { token ->
-            currentToken = token
-            web.loadUrl(widgetUrl(token))
-        }
+        val restored = savedInstanceState?.getString(STATE_CHAT_ID)
+        show(
+            restored ?: intent.getStringExtra(EXTRA_CHAT_ID),
+            intent.getStringExtra(EXTRA_OPTIONS),
+            restored = restored != null,
+        )
+    }
+
+    /** Puts a chat on the screen: as the customer left it if its page was kept, else loaded. */
+    private fun show(chatId: String?, options: String?, restored: Boolean) {
+        val page = ChatPage.forScreen(this, config, tokenProvider, chatId, options, restored)
+        this.page = page
+        page.web.setBackgroundColor(background(isDark()))
+        page.web.webChromeClient = ChromeClient()
+        page.showIn(this, root)
+    }
+
+    /** The page's process is gone: load the chat again, unless loading it is what broke it. */
+    internal fun pageGone(crashed: Boolean) {
+        val chatId = page?.chatId
+        val options = page?.options
+        page = null
+        if (isFinishing || isDestroyed) return
+        if (crashed) finish() else show(chatId, options, restored = chatId != null)
+    }
+
+    /** No token, so no chat. */
+    internal fun unavailable() {
+        if (isFinishing || isDestroyed) return
+        Toast.makeText(this, R.string.niio_chat_unavailable, Toast.LENGTH_LONG).show()
+        finish()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        chatId?.let { outState.putString(STATE_CHAT_ID, it) }
+        page?.chatId?.let { outState.putString(STATE_CHAT_ID, it) }
     }
 
     /**
@@ -118,25 +100,19 @@ class NiioChatActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val page = page ?: return
         val requested = intent.getStringExtra(EXTRA_CHAT_ID)
         val asked = intent.getStringExtra(EXTRA_OPTIONS)
-        if (!::web.isInitialized || (asked == null && (requested == null || requested == chatId))) return
-        chatId = requested
-        options = asked
-        openId = UUID.randomUUID().toString()
-        // Without a token yet, the page loads with these once it comes.
-        currentToken?.let {
-            forgetHistory = true
-            web.loadUrl(widgetUrl(it))
-        }
+        if (asked == null && (requested == null || requested == page.chatId)) return
+        page.open(requested, asked)
         requested?.let { NiioPush.cancel(this, it) }
     }
 
     override fun onResume() {
         super.onResume()
-        if (!::config.isInitialized) return
+        val page = page ?: return
         showing = this
-        NiioPush.cancel(this, chatId)
+        NiioPush.cancel(this, page.chatId)
     }
 
     override fun onPause() {
@@ -144,27 +120,9 @@ class NiioChatActivity : Activity() {
         super.onPause()
     }
 
-    /**
-     * The options go in the fragment, which browsers don't send: the customer's
-     * words and your ids stay out of server logs. `open` differs each time, so
-     * the page loads afresh; a reload keeps it, and stays on the same chat.
-     */
-    private fun widgetUrl(token: String): String =
-        Uri.parse("${config.widgetUrl}/widget").buildUpon()
-            .appendQueryParameter("token", token)
-            .appendQueryParameter("deployment", config.deploymentId)
-            .appendQueryParameter("theme", config.theme.value)
-            .apply { config.apiUrl?.let { appendQueryParameter("apiUrl", it) } }
-            .apply { chatId?.let { appendQueryParameter("chat", it) } }
-            .apply {
-                options?.let {
-                    appendQueryParameter("open", openId)
-                    encodedFragment("open=" + Uri.encode(it))
-                }
-            }
-            .build().toString()
+    private fun background(dark: Boolean): Int = if (dark) DARK_BACKGROUND else Color.WHITE
 
-    private fun isDark(): Boolean = when (config.theme) {
+    internal fun isDark(): Boolean = when (config.theme) {
         NiioChatTheme.DARK -> true
         NiioChatTheme.LIGHT -> false
         NiioChatTheme.SYSTEM ->
@@ -209,104 +167,47 @@ class NiioChatActivity : Activity() {
         root.requestApplyInsets()
     }
 
-    /** A token from the app's [NiioTokenProvider], off the main thread. */
-    private fun fetchToken(refresh: Boolean, onToken: (String) -> Unit) {
-        thread(name = "niio-token") {
-            val result = runCatching { tokenProvider.fetchToken().trim() }
-                .mapCatching { require(it.count { c -> c == '.' } == 2) { "Not a session token" }; it }
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                result.onSuccess { token ->
-                    NiioChat.emit(NiioChatEvent.TokenReceived(refresh))
-                    onToken(token)
-                }.onFailure { error ->
-                    Log.w(TAG, "Token provider failed", error)
-                    NiioChat.emit(NiioChatEvent.TokenFailed(refresh, error))
-                    if (!refresh) {
-                        Toast.makeText(this, R.string.niio_chat_unavailable, Toast.LENGTH_LONG).show()
-                        finish()
-                    }
-                }
-            }
-        }
+    /** The customer tapped something the app handles. */
+    internal fun tapped(event: NiioChatEvent.Action, closeChat: Boolean) {
+        if (isFinishing || isDestroyed) return
+        if (closeChat) closeThen(event) else NiioChat.emit(event)
     }
 
-    inner class Bridge {
-        @JavascriptInterface
-        fun requestToken() {
-            runOnUiThread {
-                if (refreshing || isDestroyed) return@runOnUiThread
-                refreshing = true
-                fetchToken(refresh = true) { token ->
-                    refreshing = false
-                    if (token == currentToken) return@fetchToken
-                    currentToken = token
-                    web.evaluateJavascript(
-                        "window.postMessage({type:'niio-widget-token',token:${JSONObject.quote(token)}},'*')",
-                        null,
-                    )
-                }
-                // A failed refresh: let the widget ask again.
-                web.postDelayed({ refreshing = false }, 15_000)
+    /**
+     * Closes the chat, and tells the app once its own screen is in front again:
+     * until then Android refuses it a change of fragment. If no screen of the
+     * app is underneath, it hears as this one leaves ([onStop]).
+     */
+    private fun closeThen(event: NiioChatEvent.Action) {
+        afterClosing = event
+        application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) {
+                if (activity === this@NiioChatActivity) return
+                application.unregisterActivityLifecycleCallbacks(this)
+                // After the rest of its own onResume.
+                activity.window.decorView.post { tellAfterClosing() }
             }
-        }
-
-        @JavascriptInterface
-        fun close() {
-            runOnUiThread { finish() }
-        }
-
-        @JavascriptInterface
-        fun chatChanged(id: String?) {
-            chatId = id?.takeIf { it.isNotBlank() }
-            runOnUiThread { NiioPush.cancel(this@NiioChatActivity, chatId) }
-        }
-
-        @JavascriptInterface
-        fun chatStarted(id: String?, source: String?, context: String?) {
-            if (id.isNullOrBlank()) return
-            val details = try {
-                JSONObject(context.orEmpty()).let { json -> json.keys().asSequence().associateWith(json::getString) }
-            } catch (e: JSONException) {
-                emptyMap()
+            override fun onActivityDestroyed(activity: Activity) {
+                if (activity === this@NiioChatActivity) application.unregisterActivityLifecycleCallbacks(this)
             }
-            runOnUiThread {
-                if (id == startedChatId) return@runOnUiThread
-                startedChatId = id
-                NiioChat.emit(NiioChatEvent.ChatStarted(id, source?.takeIf { it.isNotBlank() }, details))
-            }
-        }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        })
+        finish()
     }
 
-    private inner class PageClient : WebViewClient() {
-        override fun onPageFinished(view: WebView, url: String) {
-            view.evaluateJavascript(LISTENER_JS, null)
-            if (forgetHistory) {
-                forgetHistory = false
-                view.clearHistory()
-            }
-        }
+    private fun tellAfterClosing() {
+        val event = afterClosing ?: return
+        afterClosing = null
+        NiioChat.emit(event)
+    }
 
-        // Links in replies open in the browser, not in place of the chat.
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-            val url = request.url
-            val widget = Uri.parse(config.widgetUrl)
-            if (url.scheme in listOf("http", "https") && url.host == widget.host && url.port == widget.port) {
-                return false
-            }
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
-            } catch (e: ActivityNotFoundException) {
-                Log.w(TAG, "No app opens $url")
-            }
-            return true
-        }
-
-        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            if (request.isForMainFrame) {
-                NiioChat.emit(NiioChatEvent.PageFailed("${error.description} (${request.url.host})"))
-            }
-        }
+    override fun onStop() {
+        super.onStop()
+        if (isFinishing) tellAfterClosing()
     }
 
     private inner class ChromeClient : WebChromeClient() {
@@ -370,7 +271,8 @@ class NiioChatActivity : Activity() {
 
     @Deprecated("Back handling")
     override fun onBackPressed() {
-        if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
+        val web = page?.web
+        if (web != null && web.canGoBack()) web.goBack() else super.onBackPressed()
     }
 
     override fun finish() {
@@ -379,7 +281,13 @@ class NiioChatActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (::web.isInitialized) web.destroy()
+        if (current === this) current = null
+        // Unanswered, these would block the page from asking again.
+        pendingMic?.deny()
+        pendingMic = null
+        fileCallback?.onReceiveValue(null)
+        fileCallback = null
+        page?.leave(this)
         super.onDestroy()
     }
 
@@ -387,6 +295,13 @@ class NiioChatActivity : Activity() {
         internal const val EXTRA_CHAT_ID = "ai.niio.chat.CHAT_ID"
         internal const val EXTRA_OPTIONS = "ai.niio.chat.OPTIONS"
         private const val STATE_CHAT_ID = "ai.niio.chat.SHOWN_CHAT_ID"
+
+        /** The chat screen, in front or under another. */
+        private var current: NiioChatActivity? = null
+
+        internal fun closeOpen() {
+            current?.takeUnless { it.isFinishing }?.finish()
+        }
 
         /** The chat screen while it is in front. */
         @Volatile private var showing: NiioChatActivity? = null
@@ -397,7 +312,7 @@ class NiioChatActivity : Activity() {
          */
         internal fun isShowing(chatId: String?): Boolean {
             val screen = showing ?: return false
-            val onScreen = screen.chatId
+            val onScreen = screen.page?.chatId
             return chatId == null || onScreen == null || onScreen == chatId
         }
 
@@ -405,24 +320,5 @@ class NiioChatActivity : Activity() {
         private const val REQ_MIC = 0x4e01
         private const val REQ_FILE = 0x4e02
         private const val DARK_BACKGROUND = 0xFF09090B.toInt()
-
-        private val LISTENER_JS = """
-            (function () {
-              if (window.__niioAndroid) return;
-              window.__niioAndroid = true;
-              function started(m) {
-                NiioAndroid.chatStarted(String(m.chatId || ''), String(m.source || ''), JSON.stringify(m.context || {}));
-              }
-              // Started before this listener was added: the page keeps the last one.
-              if (window.__niioChatStarted) started(window.__niioChatStarted);
-              window.addEventListener('message', function (e) {
-                var type = e.data && e.data.type;
-                if (type === 'niio-widget-token-request') NiioAndroid.requestToken();
-                else if (type === 'niio-widget-close') NiioAndroid.close();
-                else if (type === 'niio-widget-chat') NiioAndroid.chatChanged(String(e.data.chatId || ''));
-                else if (type === 'niio-widget-chat-started') started(e.data);
-              });
-            })();
-        """.trimIndent()
     }
 }

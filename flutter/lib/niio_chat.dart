@@ -46,6 +46,10 @@ enum NiioChatEventType {
   /// and [NiioChatEvent.context].
   chatStarted,
 
+  /// The customer tapped something your app handles, such as a product: see
+  /// [NiioChatEvent.name] and [NiioChatEvent.data].
+  action,
+
   /// The widget page couldn't load.
   pageFailed,
 
@@ -66,6 +70,8 @@ class NiioChatEvent {
     this.chatId,
     this.source,
     this.context = const {},
+    this.name,
+    this.data = const {},
   });
 
   final NiioChatEventType type;
@@ -78,6 +84,8 @@ class NiioChatEvent {
 
   /// For [NiioChatEventType.chatStarted]: the new chat. Keep it with your order
   /// or ticket if you want to open that chat again by its id.
+  ///
+  /// For [NiioChatEventType.action]: the chat it was tapped in.
   final String? chatId;
 
   /// For [NiioChatEventType.chatStarted]: the [NiioChatOptions.source] it was
@@ -88,11 +96,23 @@ class NiioChatEvent {
   /// opened with.
   final Map<String, String> context;
 
+  /// For [NiioChatEventType.action]: which screen of your app to open. Set in
+  /// the Niio portal, on the agent, with its [data].
+  ///
+  /// The chat has closed by now, unless the portal says to leave it open.
+  /// [NiioChat.open] with its [chatId] brings the customer back to it as they
+  /// left it.
+  final String? name;
+
+  /// For [NiioChatEventType.action]: what to open it with, such as a product id.
+  final Map<String, String> data;
+
   @override
   String toString() => 'NiioChatEvent(${type.name}'
       '${refresh ? ', refresh' : ''}${message != null ? ', $message' : ''}'
       '${chatId != null ? ', $chatId' : ''}${source != null ? ', $source' : ''}'
-      '${context.isNotEmpty ? ', $context' : ''})';
+      '${context.isNotEmpty ? ', $context' : ''}'
+      '${name != null ? ', $name' : ''}${data.isNotEmpty ? ', $data' : ''})';
 }
 
 /// What to open the chat on: which of your customer's chats, and what to tell
@@ -119,8 +139,8 @@ class NiioChatOptions {
   });
 
   /// Where in your app the chat is opened from: 'order', 'ticket', 'search'...
-  /// It picks the agent (portal: the widget's settings). Up to 50 letters,
-  /// digits, `-`, `_` and `.`; upper and lower case are the same.
+  /// The agent reads it. Up to 50 letters, digits, `-`, `_` and `.`; upper and
+  /// lower case are the same.
   final String? source;
 
   /// What it is about, for the agent to read, such as an order id: up to 20
@@ -216,6 +236,12 @@ class NiioChat {
       if (e.code == 'not_configured') throw StateError(e.message ?? 'Call NiioChat.configure first');
       rethrow;
     }
+  }
+
+  /// Closes the chat if it is open.
+  static Future<void> close() async {
+    if (!isSupported) return;
+    await channel.invokeMethod<void>('close');
   }
 
   /// The phone's Firebase Cloud Messaging token (from `firebase_messaging`).
@@ -315,6 +341,8 @@ class NiioChat {
             chatId: args['chatId'] as String?,
             source: args['source'] as String?,
             context: Map<String, String>.from(args['context'] as Map? ?? const {}),
+            name: args['name'] as String?,
+            data: Map<String, String>.from(args['data'] as Map? ?? const {}),
           ));
         }
         return null;

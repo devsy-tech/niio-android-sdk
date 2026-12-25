@@ -37,13 +37,35 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: niio-demo-mart-apk
+          name: niio-apk
           path: sample/build/outputs/apk/debug/sample-debug.apk
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: niio-chat-aar
           path: niio-chat/build/outputs/aar/niio-chat-release.aar
+          retention-days: 14
+
+  # The demo app on an emulator, against a stand-in widget page.
+  android-smoke:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: niio-apk
+          path: apk
+      - name: Start an emulator
+        run: scripts/emulator.sh
+      - name: Run the demo against the stand-in widget
+        run: scripts/smoke-test.sh apk/sample-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-screenshots
+          path: ${{ runner.temp }}/smoke/
           retention-days: 14
 
   # The wrappers build against this commit's SDK (published to Maven Local),

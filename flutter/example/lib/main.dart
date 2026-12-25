@@ -32,7 +32,13 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    NiioChat.onEvent = (event) => setState(() => _events.insert(0, event.toString()));
+    NiioChat.onEvent = (event) {
+      setState(() => _events.insert(0, event.toString()));
+      // A tapped card: open the screen its name stands for.
+      if (event.type == NiioChatEventType.action) {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TappedPage(event)));
+      }
+    };
   }
 
   Future<void> _openChat([NiioChatOptions? options]) async {
@@ -89,7 +95,7 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.chat_bubble_outline),
               label: const Text('Chat with us'),
             ),
-            // An order's own chat, answered by the agent set for "order".
+            // An order's own chat.
             OutlinedButton(
               onPressed: NiioChat.isSupported
                   ? () => _openChat(const NiioChatOptions(
@@ -110,6 +116,26 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 16),
             Text('Events', style: Theme.of(context).textTheme.titleMedium),
             for (final e in _events) Text(e),
+          ],
+        ),
+      );
+}
+
+/// What a tapped card opens. A real app shows its product or restaurant here;
+/// this one shows the event's name and the data that arrived.
+class TappedPage extends StatelessWidget {
+  const TappedPage(this.event, {super.key});
+
+  final NiioChatEvent event;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Opened from the chat')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('Event: ${event.name}', style: Theme.of(context).textTheme.titleMedium),
+            for (final entry in event.data.entries) Text('${entry.key}: ${entry.value}'),
           ],
         ),
       );
