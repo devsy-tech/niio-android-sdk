@@ -19,22 +19,32 @@ import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
-import android.widget.FrameLayout
 import android.widget.Toast
 
-/** The Niio chat, full screen: the widget page ([ChatPage]) and what it needs of an activity. */
+/**
+ * The Niio chat over your app: the widget page ([ChatPage]) on a panel the
+ * customer can drag ([ChatSheet]), and what the page needs of an activity.
+ */
 class NiioChatActivity : Activity() {
     private lateinit var config: NiioChatConfig
     private lateinit var tokenProvider: NiioTokenProvider
-    private lateinit var root: FrameLayout
+    private lateinit var sheet: ChatSheet
     private var page: ChatPage? = null
     /** What the customer tapped, told to the app once this screen is out of its way. */
     private var afterClosing: NiioChatEvent.Action? = null
     private var pendingMic: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
+    /** The panel is on its way out; this screen finishes once it is gone. */
+    private var closing = false
+    private var started = false
+
+    /** Nothing more to show here. */
+    internal val isLeaving: Boolean get() = closing || isFinishing || isDestroyed
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        noTransition() // The panel moves, not the screen.
         val config = NiioChat.config
         val provider = NiioChat.tokenProvider
         if (config == null || provider == null) {
@@ -48,9 +58,14 @@ class NiioChatActivity : Activity() {
         current = this
 
         val dark = isDark()
-        root = FrameLayout(this).apply { setBackgroundColor(background(dark)) }
-        setContentView(root)
-        drawBehindSystemBars(root, dark)
+        sheet = ChatSheet(
+            this, ChatWindow.load(this, config.deploymentId, dark), if (dark) DARK_BACKGROUND else Color.WHITE,
+        )
+        sheet.onDismiss = { finish() }
+        sheet.onCoversTop = { colorBars(it) }
+        setContentView(sheet)
+        drawBehindSystemBars()
+        sheet.open(animate = savedInstanceState == null)
 
         NiioChat.emit(NiioChatEvent.Opened)
         // Android restored the screen: back to the chat it showed, without
@@ -67,9 +82,21 @@ class NiioChatActivity : Activity() {
     private fun show(chatId: String?, options: String?, restored: Boolean) {
         val page = ChatPage.forScreen(this, config, tokenProvider, chatId, options, restored)
         this.page = page
-        page.web.setBackgroundColor(background(isDark()))
+        page.web.setBackgroundColor(sheet.paint)
         page.web.webChromeClient = ChromeClient()
-        page.showIn(this, root)
+        page.showIn(this, sheet.content)
+        sheet.waiting(!page.painted)
+    }
+
+    /** The page has something to show. */
+    internal fun pageShown() = sheet.waiting(false)
+
+    /** How the portal says the panel looks and opens. */
+    internal fun look(look: ChatWindow) {
+        if (isLeaving) return // Kept for the next time.
+        sheet.update(look)
+        page?.web?.setBackgroundColor(sheet.paint)
+        colorBars(coversTop)
     }
 
     /** The page's process is gone: load the chat again, unless loading it is what broke it. */
@@ -77,13 +104,13 @@ class NiioChatActivity : Activity() {
         val chatId = page?.chatId
         val options = page?.options
         page = null
-        if (isFinishing || isDestroyed) return
+        if (isLeaving) return
         if (crashed) finish() else show(chatId, options, restored = chatId != null)
     }
 
     /** No token, so no chat. */
     internal fun unavailable() {
-        if (isFinishing || isDestroyed) return
+        if (isLeaving) return
         Toast.makeText(this, R.string.niio_chat_unavailable, Toast.LENGTH_LONG).show()
         finish()
     }
@@ -95,17 +122,31 @@ class NiioChatActivity : Activity() {
 
     /**
      * Opened again while this screen is open, for another chat (a notification)
-     * or from another place in the app: show that one.
+     * or from another place in the app: show that one. Opened as it was
+     * closing, it stays.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val page = page ?: return
+        if (!::config.isInitialized || isFinishing) return
+        if (closing) {
+            closing = false
+            tellAfterClosing()
+            NiioChat.emit(NiioChatEvent.Opened)
+            sheet.stay()
+        }
         val requested = intent.getStringExtra(EXTRA_CHAT_ID)
         val asked = intent.getStringExtra(EXTRA_OPTIONS)
-        if (asked == null && (requested == null || requested == page.chatId)) return
-        page.open(requested, asked)
+        val page = page ?: return show(requested, asked, restored = false)
+        // The chat as it is, or the one it shows already.
+        val stays = NiioChatOptions.withoutTitle(asked) == null && (requested == null || requested == page.chatId)
+        if (stays) page.retitle(requested, asked) else page.open(requested, asked)
         requested?.let { NiioPush.cancel(this, it) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        started = true
     }
 
     override fun onResume() {
@@ -120,8 +161,6 @@ class NiioChatActivity : Activity() {
         super.onPause()
     }
 
-    private fun background(dark: Boolean): Int = if (dark) DARK_BACKGROUND else Color.WHITE
-
     internal fun isDark(): Boolean = when (config.theme) {
         NiioChatTheme.DARK -> true
         NiioChatTheme.LIGHT -> false
@@ -131,45 +170,72 @@ class NiioChatActivity : Activity() {
     }
 
     /**
-     * The page fills the screen and is padded clear of the status bar,
-     * navigation bar and keyboard. Done the same way on every Android version
-     * (15 draws apps edge to edge whatever they ask).
+     * The panel may cover the whole screen, and keeps the page clear of the
+     * status bar, navigation bar and keyboard. Done the same way on every
+     * Android version (15 draws apps edge to edge whatever they ask).
      */
     @Suppress("DEPRECATION")
-    private fun drawBehindSystemBars(root: View, dark: Boolean) {
+    private fun drawBehindSystemBars() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.setDecorFitsSystemWindows(false)
-            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
-        } else {
-            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (!dark) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-                View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            window.decorView.systemUiVisibility = flags
-        }
-        root.setOnApplyWindowInsetsListener { view, insets ->
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        colorBars(coversTop = false)
+        sheet.setOnApplyWindowInsetsListener { _, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                val keyboard = insets.isVisible(WindowInsets.Type.ime())
+                sheet.setInsets(bars.left, bars.top, bars.right, bars.bottom, keyboard)
             } else {
-                view.setPadding(
+                val bottom = insets.systemWindowInsetBottom
+                val keyboard = bottom - insets.stableInsetBottom > KEYBOARD_DP * resources.displayMetrics.density
+                sheet.setInsets(
                     insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom,
+                    insets.systemWindowInsetRight, bottom, keyboard,
                 )
             }
             insets
         }
-        root.requestApplyInsets()
+        sheet.requestApplyInsets()
+    }
+
+    private var coversTop = false
+
+    /**
+     * Dark icons on a light panel, light ones on a dark panel. While the panel
+     * leaves the top of the screen free the status bar is on your app, dimmed:
+     * light ones.
+     */
+    @Suppress("DEPRECATION")
+    private fun colorBars(coversTop: Boolean) {
+        this.coversTop = coversTop
+        val status = sheet.isLight && coversTop
+        val navigation = sheet.isLight
+        if (Build.VERSION.SDK_INT >= 30) {
+            val forStatus = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+            val forNavigation = WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(
+                (if (status) forStatus else 0) or (if (navigation) forNavigation else 0),
+                forStatus or forNavigation,
+            )
+        } else {
+            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            if (status) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            if (navigation) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = flags
+        }
+    }
+
+    /** Android 8.0 stops an app that turns a see-through screen. */
+    override fun setRequestedOrientation(requestedOrientation: Int) {
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.O) super.setRequestedOrientation(requestedOrientation)
     }
 
     /** The customer tapped something the app handles. */
     internal fun tapped(event: NiioChatEvent.Action, closeChat: Boolean) {
-        if (isFinishing || isDestroyed) return
+        if (isLeaving) return
         if (closeChat) closeThen(event) else NiioChat.emit(event)
     }
 
@@ -207,6 +273,8 @@ class NiioChatActivity : Activity() {
 
     override fun onStop() {
         super.onStop()
+        started = false
+        if (closing && !isFinishing) super.finish() // Nobody watches it leave.
         if (isFinishing) tellAfterClosing()
     }
 
@@ -275,10 +343,23 @@ class NiioChatActivity : Activity() {
         if (web != null && web.canGoBack()) web.goBack() else super.onBackPressed()
     }
 
+    /** Closes the chat: the panel slides away, then the screen is gone. */
     override fun finish() {
-        if (::config.isInitialized) NiioChat.emit(NiioChatEvent.Closed)
-        super.finish()
+        if (!::sheet.isInitialized) return super.finish()
+        if (isLeaving) return
+        closing = true
+        NiioChat.emit(NiioChatEvent.Closed)
+        if (started) sheet.close { leave() } else leave()
     }
+
+    private fun leave() {
+        if (!closing || isFinishing) return // Opened again meanwhile.
+        super.finish()
+        noTransition()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun noTransition() = overridePendingTransition(0, 0)
 
     override fun onDestroy() {
         if (current === this) current = null
@@ -300,7 +381,7 @@ class NiioChatActivity : Activity() {
         private var current: NiioChatActivity? = null
 
         internal fun closeOpen() {
-            current?.takeUnless { it.isFinishing }?.finish()
+            current?.finish()
         }
 
         /** The chat screen while it is in front. */
@@ -319,6 +400,9 @@ class NiioChatActivity : Activity() {
         private const val TAG = "NiioChat"
         private const val REQ_MIC = 0x4e01
         private const val REQ_FILE = 0x4e02
-        private const val DARK_BACKGROUND = 0xFF09090B.toInt()
+
+        /** The widget page's own dark background (niio-frontend, src/lib/web-widget-theme.js). */
+        private const val DARK_BACKGROUND = 0xFF202123.toInt()
+        private const val KEYBOARD_DP = 120
     }
 }

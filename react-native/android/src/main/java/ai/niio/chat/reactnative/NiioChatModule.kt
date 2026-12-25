@@ -103,6 +103,7 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
                 newChat = target.hasKey("newChat") && target.getBoolean("newChat"),
                 initialMessage = target.stringOrNull("initialMessage"),
                 chatId = target.stringOrNull("chatId"),
+                title = target.stringOrNull("title"),
             )
         } catch (e: IllegalArgumentException) {
             return promise.reject("invalid_options", e.message, e)

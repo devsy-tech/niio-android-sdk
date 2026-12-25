@@ -136,6 +136,7 @@ class NiioChatOptions {
     this.newChat = false,
     this.initialMessage,
     this.chatId,
+    this.title,
   });
 
   /// Where in your app the chat is opened from: 'order', 'ticket', 'search'...
@@ -158,6 +159,10 @@ class NiioChatOptions {
   /// Open this chat (one you kept from [NiioChatEventType.chatStarted]). If it
   /// isn't this customer's any more, the other options decide.
   final String? chatId;
+
+  /// The chat's heading this time, in place of the one set in the Niio portal.
+  /// Up to 80 characters.
+  final String? title;
 }
 
 class NiioChat {
@@ -229,6 +234,7 @@ class NiioChat {
           },
           'newChat': options.newChat,
           'initialMessage': options.initialMessage,
+          'title': options.title,
         },
       });
     } on PlatformException catch (e) {

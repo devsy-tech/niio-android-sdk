@@ -77,6 +77,7 @@ void main() {
         context: {'order_id': 5, 'note': null},
         newChat: true,
         initialMessage: 'Hi',
+        title: 'Order 5',
       ),
     );
     expect(calls.map((c) => c.arguments), [
@@ -88,6 +89,7 @@ void main() {
         'context': {'order_id': '5'},
         'newChat': true,
         'initialMessage': 'Hi',
+        'title': 'Order 5',
       },
     ]);
   });

@@ -57,7 +57,7 @@ export function createNiioChat({ native, platform, makeEmitter }) {
 
     /**
      * open(): the customer's newest chat. open('chat-id'): that chat. Or from a
-     * place in your app: open({ source, context, newChat, initialMessage, chatId }).
+     * place in your app: open({ source, context, newChat, initialMessage, chatId, title }).
      */
     async open(target = null) {
       if (!isSupported) throw new Error('Niio chat works on Android and iOS only');
@@ -72,6 +72,7 @@ export function createNiioChat({ native, platform, makeEmitter }) {
         context,
         newChat: options.newChat === true,
         initialMessage: options.initialMessage ?? null,
+        title: options.title ?? null,
       });
     },
 

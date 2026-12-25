@@ -11,6 +11,13 @@
         <attr name="niio_text" format="string" />
     </declare-styleable>
 
-    <!-- The chat screen. Override niio_ChatTheme in your app to change it. -->
-    <style name="niio_ChatTheme" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <!-- The chat screen, which slides up over your app. Override niio_ChatTheme
+         in your app to change it, and keep these items: without them your app
+         doesn't show above the chat while it is small or being dragged. -->
+    <style name="niio_ChatTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

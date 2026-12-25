@@ -102,6 +102,7 @@ class _HomePageState extends State<HomePage> {
                         source: 'order',
                         context: {'order_id': '1001'},
                         initialMessage: 'Hi, I want help with my order #1001',
+                        title: 'Order #1001',
                       ))
                   : null,
               child: const Text('Help with order #1001'),

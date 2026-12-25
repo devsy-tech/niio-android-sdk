@@ -62,7 +62,8 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
                     context: args["context"] as? [String: String] ?? [:],
                     newChat: args["newChat"] as? Bool ?? false,
                     initialMessage: args["initialMessage"] as? String,
-                    chatId: args["chatId"] as? String
+                    chatId: args["chatId"] as? String,
+                    title: args["title"] as? String
                 )
             } catch {
                 result(FlutterError(code: "invalid_options", message: error.localizedDescription, details: nil))
