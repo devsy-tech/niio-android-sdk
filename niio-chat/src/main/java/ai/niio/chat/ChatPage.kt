@@ -33,8 +33,10 @@ import kotlin.concurrent.thread
  * The widget page talks to its host with messages (the web embed script,
  * niio-widget.js, answers them on a site): "niio-widget-token-request" shortly
  * before its token runs out, "niio-widget-close" from its X, "niio-widget-chat"
- * when it shows a chat, "niio-widget-chat-started" when it starts one and
- * "niio-widget-action" when the customer taps something the app handles.
+ * when it shows a chat, "niio-widget-chat-started" when it starts one,
+ * "niio-widget-window" with how the portal says the chat's panel looks and
+ * opens, and "niio-widget-action" when the customer taps something the app
+ * handles.
  * Loaded as the top page it posts them to itself, so a listener added to the
  * page passes them to [Bridge]; a fresh token goes back the same way.
  *
@@ -75,6 +77,10 @@ internal class ChatPage private constructor(
     private var refreshing = false
     private var failed = false
 
+    /** There is something to look at. */
+    var painted = false
+        private set
+
     /** A new opening replaces the page: Back closes the chat, not returns to the old one. */
     private var forgetHistory = false
     private var gone = false
@@ -93,8 +99,12 @@ internal class ChatPage private constructor(
 
     // -- opening -------------------------------------------------------------
 
-    /** Loads the page on [chatId], or on the chat that [options] lead to. */
+    /**
+     * Goes to [chatId], or to the chat that [options] lead to. A page that is
+     * there already only looks up that chat; otherwise it is loaded.
+     */
     fun open(chatId: String?, options: String?) {
+        val ready = isReady
         askedChatId = chatId
         this.chatId = chatId
         this.options = options
@@ -102,9 +112,18 @@ internal class ChatPage private constructor(
         openedOn = null
         failed = false
         val token = token
-        if (token != null) {
-            forgetHistory = true
-            web.loadUrl(widgetUrl(token))
+        if (token != null && ready) {
+            val asked = JSONObject()
+                .put("chatId", chatId ?: JSONObject.NULL)
+                .put("openId", openId)
+                .put("options", options?.let { JSONObject(it) } ?: JSONObject.NULL)
+            val opening = openId
+            web.evaluateJavascript(openJs(asked)) { answer ->
+                // An older page, or one that can't: load it.
+                if (answer != "true" && !gone && openId == opening) reload(token)
+            }
+        } else if (token != null) {
+            reload(token)
         } else if (!fetchingFirstToken) {
             // Asked for something else meanwhile: the page loads with that.
             fetchingFirstToken = true
@@ -114,6 +133,25 @@ internal class ChatPage private constructor(
                 web.loadUrl(widgetUrl(it))
             }
         }
+    }
+
+    private fun reload(token: String) {
+        forgetHistory = true
+        web.loadUrl(widgetUrl(token))
+    }
+
+    /** It loaded, and shows the chat it was opened on. */
+    private val isReady get() = !gone && !failed && openedOn != null
+
+    /**
+     * The heading asked for with a chat that is there already. One opened by
+     * its id alone (a notification) keeps the heading it has.
+     */
+    fun retitle(chatId: String?, options: String?) {
+        val title = NiioChatOptions.titleOf(options)
+        if (title == null && chatId != null) return
+        this.options = NiioChatOptions.withTitle(this.options, title)
+        web.evaluateJavascript(titleJs(title), null)
     }
 
     /**
@@ -128,6 +166,8 @@ internal class ChatPage private constructor(
             .appendQueryParameter("theme", config.theme.value)
             // This SDK hears taps on cards ("niio-widget-action").
             .appendQueryParameter("actions", "1")
+            // And its panel has a bar to drag it away by.
+            .appendQueryParameter("drag", "1")
             .apply { config.apiUrl?.let { appendQueryParameter("apiUrl", it) } }
             .apply { chatId?.let { appendQueryParameter("chat", it) } }
             .apply {
@@ -144,12 +184,12 @@ internal class ChatPage private constructor(
      */
     private fun shows(askedChatId: String?, askedOptions: String?): Boolean {
         val onPage = chatId
-        if (gone || failed || openedOn == null || onPage == null) return false
-        if (askedOptions != null && (askedOptions != options || JSONObject(askedOptions).optBoolean("newChat"))) {
-            return false
-        }
+        if (!isReady || onPage == null) return false
+        val asked = NiioChatOptions.withoutTitle(askedOptions)
+        val before = NiioChatOptions.withoutTitle(options)
+        if (asked != null && (asked != before || JSONObject(asked).optBoolean("newChat"))) return false
         if (askedChatId != null) return askedChatId == onPage
-        return this.askedChatId == null && askedOptions == options && openedOn == onPage
+        return this.askedChatId == null && asked == before && openedOn == onPage
     }
 
     // -- on a screen, and kept after it ----------------------------------------
@@ -262,6 +302,16 @@ internal class ChatPage private constructor(
         }
 
         @JavascriptInterface
+        fun window(json: String?) {
+            val look = ChatWindow.parse(json ?: return) ?: return
+            main.post {
+                if (gone) return@post
+                ChatWindow.save(app, config.deploymentId, screen?.isDark() ?: keptDark, json)
+                screen?.look(look)
+            }
+        }
+
+        @JavascriptInterface
         fun chatChanged(id: String?) {
             main.post {
                 chatId = id?.takeIf { it.isNotBlank() }
@@ -298,10 +348,18 @@ internal class ChatPage private constructor(
     private inner class PageClient : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String) {
             view.evaluateJavascript(LISTENER_JS, null)
+            shown()
             if (forgetHistory) {
                 forgetHistory = false
                 view.clearHistory()
             }
+        }
+
+        override fun onPageCommitVisible(view: WebView, url: String) = shown()
+
+        private fun shown() {
+            painted = true
+            screen?.pageShown()
         }
 
         // Links in replies open in the browser, not in place of the chat.
@@ -353,7 +411,8 @@ internal class ChatPage private constructor(
 
         /**
          * The page for a screen that is opening: the one kept from the last
-         * screen if it still shows what is asked for, else a new one, loading.
+         * screen, moved to the chat asked for if it is another one, else a new
+         * one, loading.
          * [options] are the app's; [restored] when Android brings a screen back
          * on the chat it showed, whose options were acted on already.
          */
@@ -368,10 +427,15 @@ internal class ChatPage private constructor(
             page?.let { last ->
                 val on = last.screen
                 // A closing screen is destroyed only later: its page can move on now.
-                val free = if (on == null) last.keptDark == activity.isDark() else on !== activity && on.isFinishing
+                val free = if (on == null) last.keptDark == activity.isDark() else on !== activity && on.isLeaving
                 val same = last.config == config && last.tokenProvider === tokenProvider
-                if (free && same && last.shows(chatId, if (restored) null else options)) {
-                    last.web.evaluateJavascript(WAKE_JS, null)
+                if (free && same && last.isReady) {
+                    if (last.shows(chatId, if (restored) null else options)) {
+                        last.web.evaluateJavascript(WAKE_JS, null)
+                        if (!restored) last.retitle(chatId, options)
+                    } else {
+                        last.open(chatId, if (restored) NiioChatOptions.afterOpening(options) else options)
+                    }
                     return last
                 }
                 if (on == null) last.drop()
@@ -393,6 +457,14 @@ internal class ChatPage private constructor(
         private const val SLEEP_JS = "!!(window.niioWidgetPage && window.niioWidgetPage.sleep())"
         private const val WAKE_JS = "window.niioWidgetPage && window.niioWidgetPage.wake(); null"
 
+        // Both since the page can change chats by itself; false or nothing from an older one.
+        private fun openJs(asked: JSONObject) =
+            "!!(window.niioWidgetPage && window.niioWidgetPage.open && window.niioWidgetPage.open($asked))"
+
+        private fun titleJs(title: String?) =
+            "window.niioWidgetPage && window.niioWidgetPage.title && " +
+                "window.niioWidgetPage.title(${if (title == null) "null" else JSONObject.quote(title)}); null"
+
         private val LISTENER_JS = """
             (function () {
               if (window.__niioAndroid) return;
@@ -403,12 +475,14 @@ internal class ChatPage private constructor(
               // Said before this listener was added: the page keeps the last one.
               if (window.__niioChatShown) NiioAndroid.chatChanged(String(window.__niioChatShown));
               if (window.__niioChatStarted) started(window.__niioChatStarted);
+              if (window.__niioWindow) NiioAndroid.window(JSON.stringify(window.__niioWindow));
               window.addEventListener('message', function (e) {
                 var type = e.data && e.data.type;
                 if (type === 'niio-widget-token-request') NiioAndroid.requestToken();
                 else if (type === 'niio-widget-close') NiioAndroid.close();
                 else if (type === 'niio-widget-chat') NiioAndroid.chatChanged(String(e.data.chatId || ''));
                 else if (type === 'niio-widget-chat-started') started(e.data);
+                else if (type === 'niio-widget-window') NiioAndroid.window(JSON.stringify(e.data));
                 else if (type === 'niio-widget-action') {
                   NiioAndroid.action(String(e.data.name || ''), JSON.stringify(e.data.data || {}), e.data.closeChat !== false);
                 }

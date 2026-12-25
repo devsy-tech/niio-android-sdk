@@ -44,14 +44,14 @@ test('configure passes the settings to Android', async () => {
 test('open takes nothing, a chat id, or options', async () => {
   const { native, makeEmitter } = fakeNative();
   const chat = createNiioChat({ native, platform: 'ios', makeEmitter });
-  const plain = { chatId: null, source: null, context: {}, newChat: false, initialMessage: null };
+  const plain = { chatId: null, source: null, context: {}, newChat: false, initialMessage: null, title: null };
   await chat.open();
   await chat.open('chat-1');
-  await chat.open({ source: 'order', context: { order_id: 5, note: null }, newChat: true, initialMessage: 'Hi' });
+  await chat.open({ source: 'order', context: { order_id: 5, note: null }, newChat: true, initialMessage: 'Hi', title: 'Order 5' });
   assert.deepEqual(native.calls, [
     ['open', plain],
     ['open', { ...plain, chatId: 'chat-1' }],
-    ['open', { ...plain, source: 'order', context: { order_id: '5' }, newChat: true, initialMessage: 'Hi' }],
+    ['open', { ...plain, source: 'order', context: { order_id: '5' }, newChat: true, initialMessage: 'Hi', title: 'Order 5' }],
   ]);
 });
 
@@ -152,7 +152,7 @@ test('push: token and Niio messages go to Android, others do not', async () => {
   assert.deepEqual(native.calls, [
     ['setPushToken', 'fcm'],
     ['handlePush', { niio: '1', niioChatId: 'c1', n: '2' }],
-    ['open', { chatId: 'c1', source: null, context: {}, newChat: false, initialMessage: null }],
+    ['open', { chatId: 'c1', source: null, context: {}, newChat: false, initialMessage: null, title: null }],
   ]);
 });
 

@@ -97,6 +97,7 @@ class HomeActivity : Activity() {
             source = "order",
             context = mapOf("order_id" to number),
             initialMessage = "Hi, I want help with my order #$number",
+            title = "Order #$number",
         ),
     )
 

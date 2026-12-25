@@ -2,7 +2,7 @@
 # SDK's sources (Classes/NiioChatSDK, copied by scripts/sync-ios-sdk.sh).
 Pod::Spec.new do |s|
   s.name             = 'niio_chat'
-  s.version          = '1.5.1'
+  s.version          = '1.6.0'
   s.summary          = 'Niio chat support (your Niio chat agent) inside Flutter apps.'
   s.homepage         = 'https://github.com/devsy-tech/niio-android-sdk'
   s.license          = { :type => 'Proprietary', :text => 'Copyright Niio. All rights reserved.' }

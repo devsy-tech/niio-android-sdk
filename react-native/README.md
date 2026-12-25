@@ -18,7 +18,7 @@ key stays on your server.
 ## 2. Add the package
 
 ```bash
-npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.5.1/react-native-niio-chat-1.5.1.tgz
+npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.6.0/react-native-niio-chat-1.6.0.tgz
 ```
 
 It links itself. The SDK needs Android 8.0 or newer, so in `android/build.gradle` set:
@@ -68,6 +68,12 @@ if (NiioChat.isSupported) {
 await NiioChat.reset();
 ```
 
+**The panel.** The chat comes up on a panel over your app. How the customer closes it is
+set in the portal (your widget → Appearance → **Chat window**): the chat's X, a bar at the
+top edge to drag, or both; and whether it opens over the whole screen or at a smaller
+size. Dragged up it takes the whole screen, dragged down it gets small and then closes.
+A phone on its side has no small size.
+
 Events, for logging or analytics:
 
 ```js
@@ -99,6 +105,7 @@ await NiioChat.open({
 | `newChat` | Start another chat even if the customer has one from there. |
 | `initialMessage` | Sent as the customer's own first message, once, and only in a chat where nothing has been said yet. |
 | `chatId` | Open this chat, one you kept. If it isn't this customer's any more, the other options decide. |
+| `title` | The chat's heading this time, such as `Order #5`, in place of the one set in the portal. |
 
 - **Which chat opens.** The customer's latest chat with the same `source` *and* `context`,
   so a second tap on the same order goes back to its chat. If there is none, a new one
@@ -106,6 +113,8 @@ await NiioChat.open({
   started from.
 - **`context` isn't proof.** Anyone can change what an app sends, so the agent is told
   it is unverified. Don't let it decide what a customer may see.
+- **The heading without an app update.** The portal's heading (Appearance → Heading) can
+  name what you put in `context`: `Order #{order_id}`. A `title` from the app goes first.
 
 You don't need to keep chat ids: the same `source` and `context` find the chat again. To
 link the chat with your order or ticket on your side, listen for new chats:

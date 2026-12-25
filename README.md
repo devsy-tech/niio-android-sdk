@@ -55,7 +55,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.5.1")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.6.0")
 }
 ```
 
@@ -102,6 +102,12 @@ Or use the ready-made floating button:
 Without `niio_text` it is a round icon button. Set `onNotConfigured` on it to handle
 a tap before `configure` (for example, to ask the customer to sign in).
 
+**The panel.** The chat comes up on a panel over your app. How the customer closes it is
+set in the portal (your widget → Appearance → **Chat window**): the chat's X, a bar at the
+top edge to drag, or both; and whether it opens over the whole screen or at a smaller
+size. Dragged up it takes the whole screen, dragged down it gets small and then closes.
+A phone on its side has no small size.
+
 ### Java
 
 ```java
@@ -129,6 +135,7 @@ NiioChat.open(context, NiioChatOptions(
 | `newChat` | Start another chat even if the customer has one from there. |
 | `initialMessage` | Sent as the customer's own first message, once, and only in a chat where nothing has been said yet. |
 | `chatId` | Open this chat, one you kept. If it isn't this customer's any more, the other options decide. |
+| `title` | The chat's heading this time, such as `Order #5`, in place of the one set in the portal. |
 
 - **Which chat opens.** The customer's latest chat with the same `source` *and* `context`,
   so a second tap on the same order goes back to its chat. If there is none, a new one
@@ -136,6 +143,8 @@ NiioChat.open(context, NiioChatOptions(
   started from.
 - **`context` isn't proof.** Anyone can change what an app sends, so the agent is told
   it is unverified. Don't let it decide what a customer may see.
+- **The heading without an app update.** The portal's heading (Appearance → Heading) can
+  name what you put in `context`: `Order #{order_id}`. A `title` from the app goes first.
 
 You don't need to keep chat ids: the same `source` and `context` find the chat again. To
 link the chat with your order or ticket on your side, listen for new chats:
@@ -246,7 +255,7 @@ override fun onNewIntent(intent: Intent) {
 | `NiioChatConfig(deploymentId, widgetUrl, apiUrl, theme)` | `widgetUrl` defaults to `https://app.niio.ai`. `apiUrl` is only for a non-default Niio API. |
 | `NiioChat.configure(context, config, tokenProvider)` | Call again to change widget or customer. |
 | `NiioChat.open(context, chatId)` / `NiioChat.intent(context, chatId)` | `chatId` is optional (the customer's newest chat). The intent is for notifications, shortcuts and home-screen widgets. |
-| `NiioChat.open(context, options)` / `NiioChat.intent(context, options)` | From a place in your app: `NiioChatOptions(source, context, newChat, initialMessage, chatId)`. Throws `IllegalArgumentException` for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
+| `NiioChat.open(context, options)` / `NiioChat.intent(context, options)` | From a place in your app: `NiioChatOptions(source, context, newChat, initialMessage, chatId, title)`. Throws `IllegalArgumentException` for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
 | `NiioChat.close()` | Closes the chat if it is open. |
 | `NiioChat.setPushToken(context, token)` | The phone's Firebase token. |
 | `NiioChat.handlePush(context, data)` | A Firebase message while the app is open. False if it isn't Niio's. |
@@ -266,7 +275,10 @@ the microphone permission:
 
 **Look.** The chat screen's colours come from the widget's settings in the portal. It
 draws edge to edge and keeps clear of the status bar, navigation bar and keyboard on
-every Android version. Links in replies open in the browser.
+every Android version. Links in replies open in the browser. Your screen stays in view
+behind the panel, so it is paused while the chat is open, not stopped. If your app
+overrides the `niio_ChatTheme` style, start from the SDK's and keep it see-through
+(`android:windowIsTranslucent`).
 
 **Tokens.** If the token provider fails when the chat opens, the chat closes with a
 short message and a `TokenFailed` event. If a refresh fails, the widget asks again,

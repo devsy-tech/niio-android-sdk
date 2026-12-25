@@ -74,7 +74,8 @@ final class NiioChatModule: RCTEventEmitter {
                 context: target["context"] as? [String: String] ?? [:],
                 newChat: target["newChat"] as? Bool ?? false,
                 initialMessage: target["initialMessage"] as? String,
-                chatId: target["chatId"] as? String
+                chatId: target["chatId"] as? String,
+                title: target["title"] as? String
             )
         } catch {
             return reject("invalid_options", error.localizedDescription, error)

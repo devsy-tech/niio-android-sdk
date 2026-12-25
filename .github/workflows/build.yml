@@ -31,9 +31,9 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > sample/google-services.json
           fi
 
-      # The library, the way JitPack builds it, and the demo app.
+      # Its tests, the library the way JitPack builds it, and the demo app.
       - name: Build
-        run: scripts/annotate-errors.sh ./gradlew :niio-chat:publishReleasePublicationToMavenLocal :sample:assembleDebug --console=plain
+        run: scripts/annotate-errors.sh ./gradlew :niio-chat:testReleaseUnitTest :niio-chat:publishReleasePublicationToMavenLocal :sample:assembleDebug --console=plain
 
       - uses: actions/upload-artifact@v4
         with:

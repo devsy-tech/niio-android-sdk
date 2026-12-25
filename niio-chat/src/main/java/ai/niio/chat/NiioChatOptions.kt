@@ -28,6 +28,8 @@ import org.json.JSONObject
  *   only if nothing has been said in the chat yet.
  * @param chatId open this chat (one you kept from [NiioChatEvent.ChatStarted]).
  *   If it isn't this customer's any more, the other options decide.
+ * @param title the chat's heading this time, in place of the one set in the
+ *   Niio portal. Up to 80 characters.
  * @throws IllegalArgumentException for a source or context the server would refuse.
  */
 data class NiioChatOptions @JvmOverloads constructor(
@@ -36,6 +38,7 @@ data class NiioChatOptions @JvmOverloads constructor(
     val newChat: Boolean = false,
     val initialMessage: String? = null,
     val chatId: String? = null,
+    val title: String? = null,
 ) {
     init {
         require(source.isNullOrBlank() || SOURCE.matches(source.trim())) {
@@ -63,6 +66,7 @@ data class NiioChatOptions @JvmOverloads constructor(
         if (details.length() > 0) json.put("context", details)
         if (newChat) json.put("newChat", true)
         initialMessage?.trim()?.take(MAX_MESSAGE)?.takeIf { it.isNotEmpty() }?.let { json.put("message", it) }
+        title?.trim()?.take(MAX_TITLE)?.takeIf { it.isNotEmpty() }?.let { json.put(TITLE, it) }
         return if (json.length() > 0) json.toString() else null
     }
 
@@ -72,6 +76,8 @@ data class NiioChatOptions @JvmOverloads constructor(
         private const val MAX_CONTEXT = 20
         private const val MAX_CONTEXT_VALUE = 500
         private const val MAX_MESSAGE = 4000
+        private const val MAX_TITLE = 80
+        private const val TITLE = "title"
 
         /**
          * The same place in the app, without what is done once: for a screen
@@ -83,5 +89,18 @@ data class NiioChatOptions @JvmOverloads constructor(
             options.remove("message")
             return if (options.length() > 0) options.toString() else null
         }
+
+        /** What picks the chat: everything but its heading. */
+        fun withoutTitle(json: String?): String? = withTitle(json, null)
+
+        fun withTitle(json: String?, title: String?): String? {
+            val options = JSONObject(json ?: "{}")
+            options.remove(TITLE)
+            if (title != null) options.put(TITLE, title)
+            return if (options.length() > 0) options.toString() else null
+        }
+
+        fun titleOf(json: String?): String? =
+            json?.let { JSONObject(it).optString(TITLE) }?.takeIf { it.isNotEmpty() }
     }
 }

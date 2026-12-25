@@ -85,6 +85,8 @@ export interface NiioChatOpenOptions {
   initialMessage?: string | null;
   /** Open this chat (kept from a chatStarted event). If it isn't this customer's any more, the other options decide. */
   chatId?: string | null;
+  /** The chat's heading this time, in place of the one set in the Niio portal. Up to 80 characters. */
+  title?: string | null;
 }
 
 export interface NiioChatApi {

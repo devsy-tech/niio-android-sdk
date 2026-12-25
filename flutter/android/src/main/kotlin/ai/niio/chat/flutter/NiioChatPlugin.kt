@@ -105,6 +105,7 @@ class NiioChatPlugin :
                             newChat = call.argument<Boolean>("newChat") ?: false,
                             initialMessage = call.argument<String>("initialMessage"),
                             chatId = call.argument<String>("chatId"),
+                            title = call.argument<String>("title"),
                         )
                     } catch (e: IllegalArgumentException) {
                         return result.error("invalid_options", e.message, null)

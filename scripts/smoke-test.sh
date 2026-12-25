@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the demo app on a connected emulator (or phone) against a stand-in widget
 # page: opens the chat, taps a card, goes back to the chat, and checks that it
-# is the page as it was and not one loaded again. Takes screenshots.
+# is the page as it was and not one loaded again. Then drags its panel to the
+# whole screen and away. Takes screenshots.
 #   scripts/smoke-test.sh <path to the demo's debug APK>
 set -uo pipefail
 apk="$1"
@@ -87,6 +88,24 @@ sleep 2
 until_ok 20 tap back_to_chat
 until_ok 30 loaded 2
 loads_after_call="$(loads)"
+
+# 5. The panel opened small: dragged up it takes the whole screen, down it goes.
+# (The page taps its card 14 seconds after it loaded: this is done before.)
+size="$(adb shell wm size | tail -1 | grep -o '[0-9]*x[0-9]*')"
+width="${size%x*}"; tall="${size#*x}"
+density="$(adb shell wm density | tail -1 | grep -o '[0-9]*')"
+dp() { echo $(($1 * density / 160)); }
+height() { grep -o 'GET /report?height=[0-9]*' "$out/server.log" | tail -1 | grep -o '[0-9]*$'; }
+sleep 1
+height_small="$(height)"
+adb shell input swipe $((width / 2)) $((tall * 40 / 100 + $(dp 10))) $((width / 2)) $((tall * 5 / 100)) 400
+sleep 2
+height_full="$(height)"
+shot 5-dragged-up
+adb shell input swipe $((width / 2)) "$(dp 70)" $((width / 2)) $((tall * 95 / 100)) 400
+until_ok 5 times "Chat closed" 3
+sleep 1
+shot 6-dragged-away
 log > "$out/app.log"
 echo "--- app log"; cat "$out/app.log"
 echo "--- server log"; cat "$out/server.log"
@@ -104,6 +123,11 @@ check() {
 check "the page got the token" reported token=present
 check "the page got the widget's id" reported deployment=1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed
 check "the page was told taps are heard" reported actions=1
+check "the page was told of the drag bar" reported drag=1
+check "the panel opened at the portal's small size (page height ${height_small:-?}%)" [ "${height_small:-0}" -ge 40 -a "${height_small:-0}" -le 60 ]
+check "dragged up, it took the whole screen (page height ${height_full:-?}%)" [ "${height_full:-0}" -ge 75 ]
+check "dragged down, it closed" times "Chat closed" 3
+check "that wasn't the card" [ "$(grep -c 'Tapped: open_product' "$out/app.log")" = 2 ]
 check "the page's token request reached the app" said "Widget asked for a new token: sent"
 check "the app got the event with its data" said "Tapped: open_product {product_id=42}"
 check "the page was kept" reported kept=yes
