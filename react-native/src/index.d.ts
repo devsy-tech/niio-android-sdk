@@ -106,13 +106,12 @@ export interface NiioChatApi {
   setPushToken(token: string | null | undefined): Promise<void>;
   /** Whether a Firebase message's data is a Niio reply notification. */
   isNiioPush(data: Record<string, unknown> | null | undefined): boolean;
+  /** A tapped notification: opens its chat. Needed on iOS; Android opens taps itself. */
+  handleNotificationTap(data: Record<string, unknown>): Promise<boolean>;
   /**
    * A Firebase message that arrived while the app is open: shows it unless its
    * chat is on screen. Resolves false for messages that aren't Niio's.
-   * Taps need no code.
    */
-  /** A tapped notification: opens its chat. Needed on iOS; Android opens taps itself. */
-  handleNotificationTap(data: Record<string, unknown>): Promise<boolean>;
   handlePush(data: Record<string, unknown> | null | undefined): Promise<boolean>;
   /** Forgets the configuration and the widget's stored data. Call on sign-out. */
   reset(): Promise<void>;

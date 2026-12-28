@@ -327,10 +327,13 @@ internal class ChatSheet(
             MotionEvent.ACTION_MOVE -> {
                 track(event)
                 startDragging(event)
-                if (dragging && event.getPointerId(0) == pointer) moveTo(edgeAtDown + event.y - downY)
+                follow(event)
             }
             MotionEvent.ACTION_UP -> {
                 track(event)
+                // A slow phone may not have reported the last of the way.
+                startDragging(event)
+                follow(event)
                 val still = abs(event.x - downX) < slop && abs(event.y - downY) < slop
                 if (dragging) letGo() else if (above && still) onDismiss()
                 release()
@@ -352,9 +355,15 @@ internal class ChatSheet(
         hideKeyboard()
         dragging = true
         sized = true
-        // From here on, so it doesn't jump by what it took to tell.
+        // Without the bit it took to tell, so it doesn't jump. Only that bit: on a
+        // slow phone the first move can already be a long way from the touch.
         edgeAtDown = edge
-        downY = event.y
+        downY += if (event.y > downY) slop else -slop
+    }
+
+    /** The panel's top edge goes where the finger is. */
+    private fun follow(event: MotionEvent) {
+        if (dragging && event.getPointerId(0) == pointer) moveTo(edgeAtDown + event.y - downY)
     }
 
     private fun letGo() {
