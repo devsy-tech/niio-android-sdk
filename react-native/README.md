@@ -8,6 +8,14 @@ widget you set up in the Niio portal.
 Works with React Native 0.71 and newer, old and new architecture. For Expo, use a
 development build (it has native code, so it doesn't run in Expo Go).
 
+**What each part does** is explained once, in the Android SDK guide, and is the same here on both
+platforms: [how it works](../README.md#how-it-works),
+[every button the customer sees](../README.md#what-the-customer-sees),
+[every setting in the portal](../README.md#what-you-set-in-the-portal),
+[what happens when...](../README.md#what-happens-when) and
+[if something doesn't work](../README.md#if-something-doesnt-work). This guide has what is
+particular to React Native; its [reference](#reference) lists every function and event.
+
 ## 1. Set up the widget and tokens
 
 Do steps 1 and 2 of the [Android SDK guide](../README.md): create a widget in
@@ -32,7 +40,7 @@ up to refuse that, add `maven { url "https://jitpack.io" }` to your repositories
 yourself.
 
 **iOS** (15 or newer): run `cd ios && pod install`. Add to your `Info.plist` (voice
-notes, calls and photo attachments):
+notes, talk mode and photo attachments):
 
 ```xml
 <key>NSMicrophoneUsageDescription</key>
@@ -78,12 +86,9 @@ Events, for logging or analytics:
 
 ```js
 const stop = NiioChat.onEvent((event) => console.log(event));
-// event.type: 'opened' | 'closed' | 'tokenReceived' | 'tokenFailed' | 'chatStarted' | 'action' | 'pageFailed'
-//             | 'pushRegistered' | 'pushRegistrationFailed'
 ```
 
-TypeScript types are included.
-
+They are listed in the [reference](#reference). TypeScript types are included.
 
 ## Open it from an order, a ticket, search... (optional)
 
@@ -153,8 +158,7 @@ NiioChat.onEvent((event) => {
   the chat.
 - **Going back.** Open the event's `chatId` and the customer is back in that chat as they
   left it, without loading it again. The SDK keeps a closed chat for ten minutes, unless
-  the phone runs short of memory or a call was going on in it. After that the same chat
-  loads afresh.
+  the phone runs short of memory. After that the same chat loads afresh.
 - **Names you don't know.** Ignore them: more can be added in the portal without an app
   update.
 - **Values come from the chat page.** Look the item up by its id, as you would for any
@@ -187,6 +191,7 @@ messaging().onMessage(async (message) => {
 Taps need no code: the package opens the chat a tapped notification is for (once
 you've called `configure`, if the app starts from the tap). Don't also open it from
 `onNotificationOpenedApp` for Niio messages (`NiioChat.isNiioPush(message.data)`).
+
 **On iOS** upload your APNs key to Firebase (Project settings → Cloud Messaging →
 Apple app configuration), let @react-native-firebase show notifications while the app
 is open (`messaging_ios_foreground_presentation_options` in `firebase.json`), and
@@ -213,6 +218,38 @@ Android 13+ needs the notification permission (`PermissionsAndroid` /
 - If Android kills your app while the chat is open, the chat closes when it comes back,
   because your JavaScript has to configure it again. Call `configure` on start-up if
   the customer stays signed in.
+
+## Reference
+
+| | |
+|---|---|
+| `NiioChat.isSupported` | Whether the chat works here (Android and iOS). |
+| `NiioChat.configure({ deploymentId, tokenProvider, theme, widgetUrl, apiUrl })` | Once the customer is signed in, and again to change widget or customer. `theme` picks the widget's Light or Dark colours; `'system'` follows the phone. `widgetUrl` and `apiUrl` are only for a non-default Niio. |
+| `NiioChat.open()` | The customer's newest chat. Rejects before `configure`. |
+| `NiioChat.open(chatId)` | That chat. |
+| `NiioChat.open({ source, context, newChat, initialMessage, chatId, title })` | From a place in your app. Rejects for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
+| `NiioChat.close()` | Closes the chat if it is open. |
+| `NiioChat.reset()` | For sign-out: forgets the customer and what the chat stored on the phone, and stops their notifications. On Android it doesn't close a chat that is on screen: call `close()` too. |
+| `NiioChat.setPushToken(token)` | The phone's Firebase token. |
+| `NiioChat.isNiioPush(data)` | Whether a Firebase message is Niio's. |
+| `NiioChat.handlePush(data)` | A Firebase message while the app is open. Resolves false if it isn't Niio's. |
+| `NiioChat.handleNotificationTap(data)` | Opens the chat a tapped notification is for (iOS; on Android the package does it). |
+| `NiioChat.isConfigured()`, `NiioChat.nativeVersionAsync()` | Whether `configure` was called, and the version of the SDK underneath. |
+| `NiioChat.onEvent(listener)` | Hears the events below. One listener: a later one replaces it. Returns a function that stops listening. |
+
+**Events**
+
+| `event.type` | When | What it carries |
+|---|---|---|
+| `opened` | The chat came on screen. | |
+| `closed` | The chat closed: its X, a drag, Back, or your app. | |
+| `chatStarted` | A new chat was started: by your options, by the New chat button, or because the customer had none. | `chatId`, `source`, `context` |
+| `action` | The customer tapped a card set to send an event. | `name`, `data`, `chatId` |
+| `tokenReceived` | Your token provider gave a token. | `refresh`: false for the first one of an opening |
+| `tokenFailed` | Your token provider failed. The first time, the chat closes. | `refresh`, `message` |
+| `pageFailed` | The chat page couldn't load. | `message` |
+| `pushRegistered` | This phone gets the customer's notifications. | |
+| `pushRegistrationFailed` | It couldn't be registered. Tried again on the next `configure`. | `message` |
 
 ## Example app
 
