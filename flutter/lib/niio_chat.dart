@@ -219,12 +219,29 @@ class NiioChat {
   /// your app, with [options]. [configure] first.
   ///
   /// Throws an [ArgumentError] for options the server would refuse.
-  static Future<void> open({String? chatId, NiioChatOptions? options}) async {
+  static Future<void> open({String? chatId, NiioChatOptions? options}) =>
+      _show('open', chatId: chatId, options: options);
+
+  /// Says [text] in the chat as the customer, and shows the chat: after they
+  /// changed their address on your screen, for example, so the agent goes on
+  /// from there. The agent answers it like any other message.
+  ///
+  /// Without [options] it is said in the chat on screen, or in the customer's
+  /// newest; with them, in the chat they lead to: pass the
+  /// [NiioChatEvent.chatId] a tapped card came with. Unlike
+  /// [NiioChatOptions.initialMessage] it is said however long the chat is. It
+  /// waits for a chat that is loading and for a reply that is being written. Up
+  /// to 4000 characters; a blank text only opens the chat. Throws as [open] does.
+  static Future<void> sendMessage(String text, {NiioChatOptions? options}) =>
+      _show('sendMessage', text: text, options: options);
+
+  static Future<void> _show(String method, {String? text, String? chatId, NiioChatOptions? options}) async {
     if (!isSupported) {
       throw UnsupportedError('Niio chat works on Android and iOS only');
     }
     try {
-      await channel.invokeMethod<void>('open', <String, Object?>{
+      await channel.invokeMethod<void>(method, <String, Object?>{
+        if (text != null) 'text': text,
         'chatId': chatId ?? options?.chatId,
         if (options != null) ...{
           'source': options.source,

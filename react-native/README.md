@@ -26,7 +26,7 @@ key stays on your server.
 ## 2. Add the package
 
 ```bash
-npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.6.0/react-native-niio-chat-1.6.0.tgz
+npm install https://github.com/devsy-tech/niio-android-sdk/releases/download/1.7.0/react-native-niio-chat-1.7.0.tgz
 ```
 
 It links itself. The SDK needs Android 8.0 or newer, so in `android/build.gradle` set:
@@ -134,13 +134,19 @@ NiioChat.onEvent((event) => {
 
 ## Open your screens from the chat (optional)
 
-The product and restaurant cards the agent shows can open a screen of your app. In the
-portal, open the agent → **Tools → Tool Display → Carousels → When a customer taps a
-card** → *Send an event*, and set:
+What the agent shows can open a screen of your app: a product or restaurant card when it
+is tapped, and the buttons on its other cards, such as *Change address* or an order's
+*View details*. In the portal, open the agent → **Tools → Tool Display**:
 
-- **Event name**, such as `open_product`: your app decides which screen that is.
-- **Data**: names of your choosing, each filled from a field of the tapped item (its id,
-  its restaurant's id...) or with the same text every time. Values arrive as text.
+- **Carousels** → *When a customer taps a card*, for products and restaurants;
+- **Cards** → a card's **Buttons**, for each button.
+
+Choose *Send an event* there, and set:
+
+- **Event name**, such as `open_product` or `change_address`: your app decides which screen
+  that is.
+- **Data**: names of your choosing, each filled from a field of the item (its id, its
+  restaurant's id...) or with the same text every time. Values arrive as text.
 
 Your app hears it as an event (`NiioChat.onEvent` holds one listener, so handle every event you use in
 the same one):
@@ -163,8 +169,26 @@ NiioChat.onEvent((event) => {
   update.
 - **Values come from the chat page.** Look the item up by its id, as you would for any
   link into your app; don't take a price or a permission from them.
-- A card can also open a link instead: a web page, a phone number (`tel:`) or your app's
-  own scheme. Those need no code here.
+- A card or button can also open a link instead: a web page, a phone number (`tel:`) or
+  your app's own scheme. Those need no code here.
+
+### Say something in the chat for the customer
+
+When the customer has finished on your screen, tell the chat. It comes back, and the agent
+answers the text as the customer's own message:
+
+```js
+await NiioChat.sendMessage('I changed my address', event.chatId);
+```
+
+- **Which chat.** The second value says which, as `open` takes it: a chat id, or a place in
+  your app. Here it is the one the customer came from. Without it, it is the chat on screen,
+  or the customer's newest.
+- **When.** At once. If the chat is still loading, or the agent is writing a reply, it is
+  sent as soon as that is done.
+- It is sent every time, however long the chat is. `initialMessage` is only for a chat where
+  nothing has been said yet.
+- Up to 4000 characters. A blank text only opens the chat.
 
 ## Push notifications (optional)
 
@@ -228,6 +252,7 @@ Android 13+ needs the notification permission (`PermissionsAndroid` /
 | `NiioChat.open()` | The customer's newest chat. Rejects before `configure`. |
 | `NiioChat.open(chatId)` | That chat. |
 | `NiioChat.open({ source, context, newChat, initialMessage, chatId, title })` | From a place in your app. Rejects for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
+| `NiioChat.sendMessage(text, target)` | Says `text` in the chat as the customer, and shows the chat. `target` is optional, as `open` takes it: the chat to say it in. |
 | `NiioChat.close()` | Closes the chat if it is open. |
 | `NiioChat.reset()` | For sign-out: forgets the customer and what the chat stored on the phone, and stops their notifications. On Android it doesn't close a chat that is on screen: call `close()` too. |
 | `NiioChat.setPushToken(token)` | The phone's Firebase token. |
@@ -244,7 +269,7 @@ Android 13+ needs the notification permission (`PermissionsAndroid` /
 | `opened` | The chat came on screen. | |
 | `closed` | The chat closed: its X, a drag, Back, or your app. | |
 | `chatStarted` | A new chat was started: by your options, by the New chat button, or because the customer had none. | `chatId`, `source`, `context` |
-| `action` | The customer tapped a card set to send an event. | `name`, `data`, `chatId` |
+| `action` | The customer tapped a card or button set to send an event. | `name`, `data`, `chatId` |
 | `tokenReceived` | Your token provider gave a token. | `refresh`: false for the first one of an opening |
 | `tokenFailed` | Your token provider failed. The first time, the chat closes. | `refresh`, `message` |
 | `pageFailed` | The chat page couldn't load. | `message` |

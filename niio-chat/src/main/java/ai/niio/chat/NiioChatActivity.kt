@@ -76,6 +76,9 @@ class NiioChatActivity : Activity() {
             intent.getStringExtra(EXTRA_OPTIONS),
             restored = restored != null,
         )
+        // One of a screen Android restores on its chat was said already.
+        val message = takeMessage(intent)
+        if (restored == null) say(message)
     }
 
     /** Puts a chat on the screen: as the customer left it if its page was kept, else loaded. */
@@ -137,11 +140,25 @@ class NiioChatActivity : Activity() {
         }
         val requested = intent.getStringExtra(EXTRA_CHAT_ID)
         val asked = intent.getStringExtra(EXTRA_OPTIONS)
-        val page = page ?: return show(requested, asked, restored = false)
+        val message = takeMessage(intent)
+        val page = page
+        if (page == null) {
+            show(requested, asked, restored = false)
+            return say(message)
+        }
         // The chat as it is, or the one it shows already.
         val stays = NiioChatOptions.withoutTitle(asked) == null && (requested == null || requested == page.chatId)
         if (stays) page.retitle(requested, asked) else page.open(requested, asked)
+        say(message)
         requested?.let { NiioPush.cancel(this, it) }
+    }
+
+    /** What the app says for the customer: once, so not again when this screen is turned. */
+    private fun takeMessage(intent: Intent): String? =
+        intent.getStringExtra(EXTRA_MESSAGE).also { intent.removeExtra(EXTRA_MESSAGE) }
+
+    private fun say(message: String?) {
+        if (message != null) page?.say(message)
     }
 
     override fun onStart() {
@@ -348,6 +365,7 @@ class NiioChatActivity : Activity() {
         if (!::sheet.isInitialized) return super.finish()
         if (isLeaving) return
         closing = true
+        ChatPage.forgetUnsaid()
         NiioChat.emit(NiioChatEvent.Closed)
         if (started) sheet.close { leave() } else leave()
     }
@@ -375,6 +393,7 @@ class NiioChatActivity : Activity() {
     companion object {
         internal const val EXTRA_CHAT_ID = "ai.niio.chat.CHAT_ID"
         internal const val EXTRA_OPTIONS = "ai.niio.chat.OPTIONS"
+        internal const val EXTRA_MESSAGE = "ai.niio.chat.MESSAGE"
         private const val STATE_CHAT_ID = "ai.niio.chat.SHOWN_CHAT_ID"
 
         /** The chat screen, in front or under another. */

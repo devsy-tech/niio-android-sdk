@@ -12,6 +12,7 @@ function fakeNative() {
     answers: [],
     configure: async (o) => native.calls.push(['configure', o]),
     open: async (options) => native.calls.push(['open', options]),
+    sendMessage: async (text, options) => native.calls.push(['sendMessage', text, options]),
     setPushToken: async (t) => native.calls.push(['setPushToken', t]),
     handlePush: async (d) => { native.calls.push(['handlePush', d]); return true; },
     handleNotificationTap: async (d) => { native.calls.push(['handleNotificationTap', d]); return true; },
@@ -52,6 +53,22 @@ test('open takes nothing, a chat id, or options', async () => {
     ['open', plain],
     ['open', { ...plain, chatId: 'chat-1' }],
     ['open', { ...plain, source: 'order', context: { order_id: '5' }, newChat: true, initialMessage: 'Hi', title: 'Order 5' }],
+  ]);
+});
+
+test('sendMessage takes the words, and where to say them', async () => {
+  const { native, makeEmitter } = fakeNative();
+  const chat = createNiioChat({ native, platform: 'android', makeEmitter });
+  const plain = { chatId: null, source: null, context: {}, newChat: false, initialMessage: null, title: null };
+  await chat.sendMessage('I changed my address');
+  await chat.sendMessage('Hi', 'chat-1');
+  await chat.sendMessage('Hi', { source: 'order', context: { order_id: 5 } });
+  await chat.sendMessage(null);
+  assert.deepEqual(native.calls, [
+    ['sendMessage', 'I changed my address', plain],
+    ['sendMessage', 'Hi', { ...plain, chatId: 'chat-1' }],
+    ['sendMessage', 'Hi', { ...plain, source: 'order', context: { order_id: '5' } }],
+    ['sendMessage', '', plain],
   ]);
 });
 
@@ -130,6 +147,7 @@ test('elsewhere nothing reaches native code and open() says why', async () => {
   assert.equal(await chat.isConfigured(), false);
   assert.equal(await chat.nativeVersionAsync(), null);
   await assert.rejects(chat.open(), /Android and iOS only/);
+  await assert.rejects(chat.sendMessage('Hi'), /Android and iOS only/);
   assert.deepEqual(native.calls, []);
 });
 

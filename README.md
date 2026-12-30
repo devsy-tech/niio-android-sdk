@@ -98,7 +98,7 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.devsy-tech:niio-android-sdk:1.6.0")
+    implementation("com.github.devsy-tech:niio-android-sdk:1.7.0")
 }
 ```
 
@@ -211,13 +211,19 @@ If your project has chat webhooks, `conversation.message` carries the same two o
 
 ## 6. Open your screens from the chat (optional)
 
-The product and restaurant cards the agent shows can open a screen of your app. In the
-portal, open the agent → **Tools → Tool Display → Carousels → When a customer taps a
-card** → *Send an event*, and set:
+What the agent shows can open a screen of your app: a product or restaurant card when it
+is tapped, and the buttons on its other cards, such as *Change address* or an order's
+*View details*. In the portal, open the agent → **Tools → Tool Display**:
 
-- **Event name**, such as `open_product`: your app decides which screen that is.
-- **Data**: names of your choosing, each filled from a field of the tapped item (its id,
-  its restaurant's id...) or with the same text every time. Values arrive as text.
+- **Carousels** → *When a customer taps a card*, for products and restaurants;
+- **Cards** → a card's **Buttons**, for each button.
+
+Choose *Send an event* there, and set:
+
+- **Event name**, such as `open_product` or `change_address`: your app decides which screen
+  that is.
+- **Data**: names of your choosing, each filled from a field of the item (its id, its
+  restaurant's id...) or with the same text every time. Values arrive as text.
 
 Your app hears it as an event (`NiioChat.listener` holds one listener, so handle every event you use in
 the same one):
@@ -241,8 +247,26 @@ NiioChat.listener = NiioChatListener { event ->
   update.
 - **Values come from the chat page.** Look the item up by its id, as you would for any
   link into your app; don't take a price or a permission from them.
-- A card can also open a link instead: a web page, a phone number (`tel:`) or your app's
-  own scheme. Those need no code here.
+- A card or button can also open a link instead: a web page, a phone number (`tel:`) or
+  your app's own scheme. Those need no code here.
+
+### Say something in the chat for the customer
+
+When the customer has finished on your screen, tell the chat. It comes back, and the agent
+answers the text as the customer's own message:
+
+```kotlin
+NiioChat.sendMessage(context, "I changed my address", NiioChatOptions(chatId = event.chatId))
+```
+
+- **Which chat.** The one your options lead to; here, the one the customer came from.
+  Without options it is the chat on screen, or the customer's newest.
+- **When.** At once. If the chat is still loading, or the agent is writing a reply, it is
+  sent as soon as that is done.
+- It is sent every time, however long the chat is. `initialMessage`
+  ([5](#5-open-it-from-an-order-a-ticket-search-optional)) is only for a chat where nothing
+  has been said yet.
+- Up to 4000 characters. A blank text only opens the chat.
 
 ## 7. Push notifications (optional)
 
@@ -315,6 +339,7 @@ From top to bottom. *Permission* names the switch in the widget's settings that 
 | **"Thinking", "Searching…"** | What the agent is doing before it answers. |
 | **Suggested replies** | Ready answers some agents offer under a message. A tap sends one. |
 | **Product and restaurant cards** | What the agent found, side by side. What a tap does is set on the agent: see [6](#6-open-your-screens-from-the-chat-optional). |
+| **Other cards** | What you set up for the agent's tools: an order's status with its progress, a button that calls you, one that opens your address screen. Set on the agent, in Tool Display → Cards. |
 | **Thumbs up / down** | Rate a reply; a small window then asks for a reason and a comment. *Permission: Like / dislike replies.* |
 | **+** | Attaches pictures (up to 10, 20 MB each), a video or documents from the phone. One kind in a message; keep the message under 30 MB. |
 | **Microphone** | Records a voice note. After stopping, the customer can listen to it, send it or throw it away. The agent gets its words as text. |
@@ -378,6 +403,7 @@ agent is used.
 | No New chat button | It shows after the first message, if the New chat permission is on. |
 | A microphone that does nothing | The customer refused the permission, or your manifest removes it. |
 | A tapped card does nothing | *When a customer taps a card* isn't set for that tool on the agent, or the app has an SDK older than 1.5.0. |
+| A card's button isn't there | It sends an event, and nothing would hear it: the app has an SDK older than 1.5.0, and no link is set for that case. |
 | Your app doesn't hear the tap | There is one listener, and a later one replaces it. Handle every event in the same one. |
 | Colours didn't change | They were set for the other theme. A phone in dark mode uses the Dark ones, unless you give `configure` a theme. |
 | No notifications | Check, in order: **Send notifications** is on; the key is from the *same* Firebase project as your app; notifications are allowed on the phone; your app got `PushRegistered`. Then **Send test notification** in the portal says what Firebase answered. |
@@ -391,6 +417,7 @@ agent is used.
 | `NiioChat.configure(context, config, tokenProvider)` | Call again to change widget or customer. |
 | `NiioChat.open(context, chatId)` / `NiioChat.intent(context, chatId)` | `chatId` is optional (the customer's newest chat). The intent is for notifications, shortcuts and home-screen widgets. |
 | `NiioChat.open(context, options)` / `NiioChat.intent(context, options)` | From a place in your app: `NiioChatOptions(source, context, newChat, initialMessage, chatId, title)`. Throws `IllegalArgumentException` for a `source` or `context` name that isn't letters, digits, `-`, `_` and `.`. |
+| `NiioChat.sendMessage(context, text, options)` | Says `text` in the chat as the customer, and shows the chat. `options` are optional: the chat to say it in. |
 | `NiioChat.close()` | Closes the chat if it is open. |
 | `NiioChat.setPushToken(context, token)` | The phone's Firebase token. |
 | `NiioChat.handlePush(context, data)` | A Firebase message while the app is open. False if it isn't Niio's. |
@@ -409,7 +436,7 @@ agent is used.
 | `Opened` | The chat came on screen. | |
 | `Closed` | The chat closed: its X, a drag, Back, or your app. | |
 | `ChatStarted` | A new chat was started: by your options, by the New chat button, or because the customer had none. | `chatId`, `source`, `context` |
-| `Action` | The customer tapped a card set to send an event. | `name`, `data`, `chatId` |
+| `Action` | The customer tapped a card or button set to send an event. | `name`, `data`, `chatId` |
 | `TokenReceived` | Your token provider gave a token. | `refresh`: false for the first one of an opening |
 | `TokenFailed` | Your token provider failed. The first time, the chat closes. | `refresh`, `error` |
 | `PageFailed` | The chat page couldn't load. | `description` |
@@ -446,9 +473,10 @@ Most settings in the portal work with every version. These need the SDK from:
 |---|---|
 | 1.2.0 | Push notifications on Android. |
 | 1.3.0 | Flutter and React Native on iOS; with push notifications there from 1.4.0. |
-| 1.5.0 | Opening the chat with `source`, `context`, `newChat` and `initialMessage`; `ChatStarted`; cards that open your screens. |
+| 1.5.0 | Opening the chat with `source`, `context`, `newChat` and `initialMessage`; `ChatStarted`; cards and buttons that open your screens. |
 | 1.5.1 | A closed chat comes back as it was, without loading. |
 | 1.6.0 | The panel with its drag bar and small size (older versions open full screen with the X); `title`; moving to another chat without loading the page again. |
+| 1.7.0 | `sendMessage`. |
 
 ## Demo app
 
@@ -460,7 +488,8 @@ To try a widget: tap **Chat with us**, then **Scan QR**, and scan the QR code fr
 **Get help** on an order then opens that order's own chat, with `source = "order"`;
 **Open the chat from** has the other sources, first messages and opening a chat by its
 id. A tapped card that sends an event opens a screen with the event's name and data, and
-**Back to the chat** returns to it as it was. **Disconnect** (top bar) goes back to the setup screen.
+**Back to the chat** returns to it as it was; **Tell the chat it's done** also says so in the
+chat. **Disconnect** (top bar) goes back to the setup screen.
 
 ## Building
 

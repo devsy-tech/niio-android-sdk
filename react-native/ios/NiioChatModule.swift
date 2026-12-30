@@ -67,6 +67,18 @@ final class NiioChatModule: RCTEventEmitter {
     @objc(open:resolver:rejecter:)
     func open(_ target: NSDictionary, resolver resolve: @escaping RCTPromiseResolveBlock,
               rejecter reject: @escaping RCTPromiseRejectBlock) {
+        show(target, resolve, reject) { NiioChat.open(options: $0) }
+    }
+
+    @objc(sendMessage:target:resolver:rejecter:)
+    func sendMessage(_ text: String, target: NSDictionary, resolver resolve: @escaping RCTPromiseResolveBlock,
+                     rejecter reject: @escaping RCTPromiseRejectBlock) {
+        show(target, resolve, reject) { NiioChat.sendMessage(text, options: $0) }
+    }
+
+    private func show(_ target: NSDictionary, _ resolve: @escaping RCTPromiseResolveBlock,
+                      _ reject: @escaping RCTPromiseRejectBlock,
+                      on: @escaping @MainActor (NiioChatOptions) -> Bool) {
         let options: NiioChatOptions
         do {
             options = try NiioChatOptions(
@@ -85,7 +97,7 @@ final class NiioChatModule: RCTEventEmitter {
                 reject("not_configured", "Call NiioChat.configure first", nil)
                 return
             }
-            if NiioChat.open(options: options) {
+            if on(options) {
                 resolve(nil)
             } else {
                 reject("niio_error", "No screen to show the chat on", nil)

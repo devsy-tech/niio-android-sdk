@@ -2,6 +2,7 @@ package ai.niio.demo
 
 import ai.niio.chat.NiioChat
 import ai.niio.chat.NiioChatEvent
+import ai.niio.chat.NiioChatOptions
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -25,6 +26,16 @@ class TappedActivity : Activity() {
             data.keySet().sorted().joinToString("\n") { "$it: ${data.getString(it)}" }.ifEmpty { "None" }
         findViewById<View>(R.id.back_to_chat).setOnClickListener {
             if (NiioChat.isConfigured) NiioChat.open(this, intent.getStringExtra(CHAT_ID))
+            finish()
+        }
+        // Back to the chat with a word from the customer, so the agent goes on
+        // from there: "I changed my address", in a real app.
+        findViewById<View>(R.id.say_done).setOnClickListener {
+            if (NiioChat.isConfigured) {
+                NiioChat.sendMessage(
+                    this, "Done: ${intent.getStringExtra(NAME)}", NiioChatOptions(chatId = intent.getStringExtra(CHAT_ID)),
+                )
+            }
             finish()
         }
     }

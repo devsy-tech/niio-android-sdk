@@ -137,6 +137,16 @@ class TappedPage extends StatelessWidget {
           children: [
             Text('Event: ${event.name}', style: Theme.of(context).textTheme.titleMedium),
             for (final entry in event.data.entries) Text('${entry.key}: ${entry.value}'),
+            const SizedBox(height: 16),
+            // Back to the chat with a word from the customer, so the agent goes
+            // on from there: "I changed my address", in a real app.
+            FilledButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                NiioChat.sendMessage('Done: ${event.name}', options: NiioChatOptions(chatId: event.chatId));
+              },
+              child: const Text("Tell the chat it's done"),
+            ),
           ],
         ),
       );

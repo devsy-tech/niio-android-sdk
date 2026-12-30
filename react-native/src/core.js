@@ -4,6 +4,23 @@ export const DEFAULT_WIDGET_URL = 'https://app.niio.ai';
 const TOKEN_REQUEST = 'NiioChatTokenRequest';
 const EVENT = 'NiioChatEvent';
 
+// What native code takes: a chat id, or a place in the app.
+function chatTarget(target) {
+  const options = target !== null && typeof target === 'object' ? target : { chatId: target };
+  const context = {};
+  for (const [key, value] of Object.entries(options.context ?? {})) {
+    if (value != null) context[key] = String(value);
+  }
+  return {
+    chatId: options.chatId ?? null,
+    source: options.source ?? null,
+    context,
+    newChat: options.newChat === true,
+    initialMessage: options.initialMessage ?? null,
+    title: options.title ?? null,
+  };
+}
+
 export function createNiioChat({ native, platform, makeEmitter }) {
   const isSupported = (platform === 'android' || platform === 'ios') && native != null;
   let tokenProvider = null;
@@ -61,19 +78,18 @@ export function createNiioChat({ native, platform, makeEmitter }) {
      */
     async open(target = null) {
       if (!isSupported) throw new Error('Niio chat works on Android and iOS only');
-      const options = target !== null && typeof target === 'object' ? target : { chatId: target };
-      const context = {};
-      for (const [key, value] of Object.entries(options.context ?? {})) {
-        if (value != null) context[key] = String(value);
-      }
-      await native.open({
-        chatId: options.chatId ?? null,
-        source: options.source ?? null,
-        context,
-        newChat: options.newChat === true,
-        initialMessage: options.initialMessage ?? null,
-        title: options.title ?? null,
-      });
+      await native.open(chatTarget(target));
+    },
+
+    /**
+     * Says text in the chat as the customer, and shows the chat: after they
+     * changed their address on your screen, for example. Said in the chat on
+     * screen, or in the customer's newest; with a target (as open takes it), in
+     * that chat: pass the chatId a tapped card came with. A blank text only opens the chat.
+     */
+    async sendMessage(text, target = null) {
+      if (!isSupported) throw new Error('Niio chat works on Android and iOS only');
+      await native.sendMessage(String(text ?? ''), chatTarget(target));
     },
 
     /** Closes the chat if it is open. */

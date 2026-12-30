@@ -44,5 +44,12 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:text="Back to the chat" />
+
+        <Button
+            android:id="@+id/say_done"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Tell the chat it's done" />
     </LinearLayout>
 </ScrollView>

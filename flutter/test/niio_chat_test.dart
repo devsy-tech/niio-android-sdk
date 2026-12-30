@@ -24,6 +24,7 @@ void main() {
         case 'isConfigured':
           return true;
         case 'open':
+        case 'sendMessage':
         case 'reset':
         case 'setPushToken':
           return null;
@@ -90,6 +91,24 @@ void main() {
         'newChat': true,
         'initialMessage': 'Hi',
         'title': 'Order 5',
+      },
+    ]);
+  });
+
+  test('sendMessage takes the words, and where to say them', () async {
+    await NiioChat.sendMessage('I changed my address');
+    await NiioChat.sendMessage('Hi', options: const NiioChatOptions(source: 'order', context: {'order_id': 5}));
+    expect(calls.map((c) => c.method), ['sendMessage', 'sendMessage']);
+    expect(calls.map((c) => c.arguments), [
+      {'text': 'I changed my address', 'chatId': null},
+      {
+        'text': 'Hi',
+        'chatId': null,
+        'source': 'order',
+        'context': {'order_id': '5'},
+        'newChat': false,
+        'initialMessage': null,
+        'title': null,
       },
     ]);
   });

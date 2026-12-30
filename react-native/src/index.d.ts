@@ -100,6 +100,19 @@ export interface NiioChatApi {
   configure(options: NiioChatConfigureOptions): Promise<void>;
   /** Opens the chat: that chat id, or the customer's newest; or from a place in your app. Configure first. */
   open(target?: string | NiioChatOpenOptions | null): Promise<void>;
+  /**
+   * Says `text` in the chat as the customer, and shows the chat: after they
+   * changed their address on your screen, for example, so the agent goes on
+   * from there. The agent answers it like any other message.
+   *
+   * Without a `target` it is said in the chat on screen, or in the customer's
+   * newest; with one, in the chat it leads to: pass the `chatId` a tapped card
+   * came with. Unlike
+   * `initialMessage` it is said however long the chat is. It waits for a chat
+   * that is loading and for a reply that is being written. Up to 4000
+   * characters; a blank text only opens the chat. Rejects as open() does.
+   */
+  sendMessage(text: string, target?: string | NiioChatOpenOptions | null): Promise<void>;
   /** Closes the chat if it is open. */
   close(): Promise<void>;
   /** The phone's Firebase token; registered with Niio for the configured widget and customer. */

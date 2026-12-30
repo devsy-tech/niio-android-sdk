@@ -98,6 +98,28 @@ object NiioChat {
         context.startActivity(intent(context, options))
     }
 
+    /**
+     * Says [text] in the chat as the customer, and shows the chat: after they
+     * changed their address on your screen, for example, so the agent goes on
+     * from there. The agent answers it like any other message.
+     *
+     * Without [options] it is said in the chat on screen, or in the
+     * customer's newest; with them, in the chat they lead to: pass the
+     * [NiioChatEvent.Action.chatId] a tapped card came with. Unlike
+     * [NiioChatOptions.initialMessage] it is said however long the chat is. It
+     * waits for a chat that is loading and for a reply that is being written.
+     * Up to 4000 characters; a blank text only opens the chat. [configure] first.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun sendMessage(context: Context, text: String, options: NiioChatOptions = NiioChatOptions()) {
+        context.startActivity(
+            intent(context, options).apply {
+                NiioChatOptions.message(text)?.let { putExtra(NiioChatActivity.EXTRA_MESSAGE, it) }
+            },
+        )
+    }
+
     /** Closes the chat if it is open. */
     @JvmStatic
     fun close() {

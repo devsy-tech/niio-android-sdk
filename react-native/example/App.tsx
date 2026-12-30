@@ -20,8 +20,17 @@ export default function App() {
       NiioChat.onEvent((e) => {
         const data = Object.entries(e.data ?? {}).map(([key, value]) => `${key}: ${value}`).join('\n');
         setEvents((list) => [`${e.type}${e.refresh ? ' (refresh)' : ''}${e.message ? `: ${e.message}` : ''}${e.name ? ` ${e.name} ${data}` : ''}${e.chatId ? ` ${e.chatId} ${e.source ?? ''}` : ''}`, ...list]);
-        // A tapped card. A real app opens the screen its name stands for.
-        if (e.type === 'action') Alert.alert(`Opened from the chat: ${e.name}`, data || 'No data');
+        // A tapped card. A real app opens the screen its name stands for, and
+        // can say how it went when the customer goes back to the chat.
+        if (e.type === 'action') {
+          Alert.alert(`Opened from the chat: ${e.name}`, data || 'No data', [
+            { text: 'Close' },
+            {
+              text: "Tell the chat it's done",
+              onPress: () => NiioChat.sendMessage(`Done: ${e.name}`, e.chatId).catch((problem) => setError(String(problem?.message ?? problem))),
+            },
+          ]);
+        }
       }),
     [],
   );

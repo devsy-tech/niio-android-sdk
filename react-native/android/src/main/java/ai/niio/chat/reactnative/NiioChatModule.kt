@@ -8,6 +8,7 @@ import ai.niio.chat.NiioChatOptions
 import ai.niio.chat.NiioChatTheme
 import ai.niio.chat.NiioTokenProvider
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
@@ -95,7 +96,16 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
     }
 
     @ReactMethod
-    fun open(target: ReadableMap, promise: Promise) {
+    fun open(target: ReadableMap, promise: Promise) = show(target, promise) { from, options ->
+        NiioChat.open(from, options)
+    }
+
+    @ReactMethod
+    fun sendMessage(text: String, target: ReadableMap, promise: Promise) = show(target, promise) { from, options ->
+        NiioChat.sendMessage(from, text, options)
+    }
+
+    private fun show(target: ReadableMap, promise: Promise, on: (Context, NiioChatOptions) -> Unit) {
         val options = try {
             NiioChatOptions(
                 source = target.stringOrNull("source"),
@@ -109,7 +119,7 @@ class NiioChatModule(private val reactContext: ReactApplicationContext) :
             return promise.reject("invalid_options", e.message, e)
         }
         try {
-            NiioChat.open(reactContext.currentActivity ?: reactContext.applicationContext, options)
+            on(reactContext.currentActivity ?: reactContext.applicationContext, options)
             promise.resolve(null)
         } catch (e: IllegalStateException) {
             promise.reject("not_configured", e.message, e)

@@ -50,7 +50,7 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
             } catch {
                 result(FlutterError(code: "invalid_config", message: error.localizedDescription, details: nil))
             }
-        case "open":
+        case "open", "sendMessage":
             guard NiioChat.isConfigured else {
                 result(FlutterError(code: "not_configured", message: "Call NiioChat.configure first", details: nil))
                 return
@@ -69,7 +69,10 @@ public final class NiioChatPlugin: NSObject, FlutterPlugin {
                 result(FlutterError(code: "invalid_options", message: error.localizedDescription, details: nil))
                 return
             }
-            if NiioChat.open(options: options) {
+            let shown = method == "open"
+                ? NiioChat.open(options: options)
+                : NiioChat.sendMessage(args["text"] as? String ?? "", options: options)
+            if shown {
                 result(nil)
             } else {
                 result(FlutterError(code: "niio_error", message: "No screen to show the chat on", details: nil))

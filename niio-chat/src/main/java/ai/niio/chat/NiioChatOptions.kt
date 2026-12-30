@@ -65,7 +65,7 @@ data class NiioChatOptions @JvmOverloads constructor(
         }
         if (details.length() > 0) json.put("context", details)
         if (newChat) json.put("newChat", true)
-        initialMessage?.trim()?.take(MAX_MESSAGE)?.takeIf { it.isNotEmpty() }?.let { json.put("message", it) }
+        message(initialMessage)?.let { json.put("message", it) }
         title?.trim()?.take(MAX_TITLE)?.takeIf { it.isNotEmpty() }?.let { json.put(TITLE, it) }
         return if (json.length() > 0) json.toString() else null
     }
@@ -78,6 +78,9 @@ data class NiioChatOptions @JvmOverloads constructor(
         private const val MAX_MESSAGE = 4000
         private const val MAX_TITLE = 80
         private const val TITLE = "title"
+
+        /** What the customer says, as the page takes it: null if that is nothing. */
+        fun message(text: String?): String? = text?.trim()?.take(MAX_MESSAGE)?.takeIf { it.isNotEmpty() }
 
         /**
          * The same place in the app, without what is done once: for a screen

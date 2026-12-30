@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Runs the demo app on a connected emulator (or phone) against a stand-in widget
 # page: opens the chat, taps a card, goes back to the chat, and checks that it
-# is the page as it was and not one loaded again. Then drags its panel to the
-# whole screen and away. Takes screenshots.
+# is the page as it was and not one loaded again, and that what the app says
+# there arrives. Then drags its panel to the whole screen and away. Takes
+# screenshots.
 #   scripts/smoke-test.sh <path to the demo's debug APK>
 set -uo pipefail
 apk="$1"
@@ -31,6 +32,9 @@ said() { log | grep -q "$1"; }
 times() { [ "$(log | grep -c "$1")" -ge "$2" ]; }
 reported() { grep -q "GET /report?$1" "$out/server.log"; }
 loaded() { [ "$(loads)" -ge "$1" ]; }
+# What the app said in the chat, as the page heard it.
+messages() { grep -c 'GET /report?said=Done%3A%20open_product' "$out/server.log"; }
+told() { [ "$(messages)" -ge "$1" ]; }
 # Taps the middle of the view with this id.
 tap() {
   local at
@@ -75,18 +79,21 @@ until_ok 40 said "Tapped: open_product"
 sleep 2
 shot 3-after-tap
 
-# 3. Back to the chat: the same page.
-until_ok 20 tap back_to_chat
+# 3. Back to the chat with a message: the same page, which gets it at once.
+until_ok 20 tap say_done
 until_ok 20 reported back=yes
+until_ok 10 told 1
 sleep 2
 shot 4-back-in-chat
 loads_when_back="$(loads)"
 
-# 4. It taps again with a call going: that page has to end, so back loads one.
+# 4. It taps again with a call going: that page has to end, so back loads one,
+# and the message waits for its chat.
 until_ok 30 times "Tapped: open_product" 2
 sleep 2
-until_ok 20 tap back_to_chat
+until_ok 20 tap say_done
 until_ok 30 loaded 2
+until_ok 10 told 2
 loads_after_call="$(loads)"
 
 # 5. The panel opened small: dragged up it takes the whole screen, down it goes.
@@ -133,6 +140,7 @@ check "the app got the event with its data" said "Tapped: open_product {product_
 check "the page was kept" reported kept=yes
 check "back to the chat without loading it again (loaded $loads_when_back time(s))" [ "$loads_when_back" = 1 ]
 check "a page with a call going isn't kept (loaded $loads_after_call time(s))" [ "$loads_after_call" = 2 ]
+check "the app's message reached the page once each time ($(messages))" [ "$(messages)" = 2 ]
 check "the chat opened three times" [ "$(grep -c 'Chat opened' "$out/app.log")" = 3 ]
 check "nothing crashed" eval '! grep -q "FATAL EXCEPTION" "$out/app.log"'
 exit "$fail"

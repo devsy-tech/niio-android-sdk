@@ -97,7 +97,7 @@ class NiioChatPlugin :
                     NiioChat.listener = NiioChatListener { event -> current?.sendEvent(event) }
                     result.success(null)
                 }
-                "open" -> {
+                "open", "sendMessage" -> {
                     val options = try {
                         NiioChatOptions(
                             source = call.argument<String>("source"),
@@ -110,7 +110,12 @@ class NiioChatPlugin :
                     } catch (e: IllegalArgumentException) {
                         return result.error("invalid_options", e.message, null)
                     }
-                    NiioChat.open(activity ?: requireNotNull(context), options)
+                    val from = activity ?: requireNotNull(context)
+                    if (call.method == "open") {
+                        NiioChat.open(from, options)
+                    } else {
+                        NiioChat.sendMessage(from, call.argument<String>("text").orEmpty(), options)
+                    }
                     result.success(null)
                 }
                 "close" -> {

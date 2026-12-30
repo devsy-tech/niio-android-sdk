@@ -155,6 +155,25 @@ internal class ChatPage private constructor(
     }
 
     /**
+     * Says [text] as the customer, in the chat asked for: now, or once the page
+     * shows it. From there the page waits for the chat's messages and for a
+     * reply being written.
+     */
+    fun say(text: String) {
+        unsaid += text
+        sayUnsaid()
+    }
+
+    private fun sayUnsaid() {
+        if (!isReady) return
+        while (unsaid.isNotEmpty()) {
+            web.evaluateJavascript(sayJs(unsaid.removeAt(0))) { answer ->
+                if (answer != "true") Log.w(TAG, "The chat page couldn't send the app's message")
+            }
+        }
+    }
+
+    /**
      * The options go in the fragment, which browsers don't send: the customer's
      * words and your ids stay out of server logs. `open` differs each time, so
      * the page loads afresh; a reload keeps it, and stays on the same chat.
@@ -316,6 +335,7 @@ internal class ChatPage private constructor(
             main.post {
                 chatId = id?.takeIf { it.isNotBlank() }
                 if (openedOn == null) openedOn = chatId
+                sayUnsaid()
                 screen?.let { NiioPush.cancel(it, chatId) }
             }
         }
@@ -446,8 +466,19 @@ internal class ChatPage private constructor(
             }
         }
 
+        /**
+         * What the app says for the customer, until the page shows the chat it
+         * is for. It outlives the page: Android may end that one, and the chat
+         * loads again.
+         */
+        private val unsaid = mutableListOf<String>()
+
+        /** The customer left before it could be said. */
+        fun forgetUnsaid() = unsaid.clear()
+
         /** Another customer or widget: a kept page is not theirs. */
         fun forget() {
+            forgetUnsaid()
             val last = page ?: return
             if (last.screen == null) last.drop()
         }
@@ -464,6 +495,11 @@ internal class ChatPage private constructor(
         private fun titleJs(title: String?) =
             "window.niioWidgetPage && window.niioWidgetPage.title && " +
                 "window.niioWidgetPage.title(${if (title == null) "null" else JSONObject.quote(title)}); null"
+
+        // False or nothing from a page that can't.
+        private fun sayJs(text: String) =
+            "!!(window.niioWidgetPage && window.niioWidgetPage.send && " +
+                "window.niioWidgetPage.send(${JSONObject.quote(text)}))"
 
         private val LISTENER_JS = """
             (function () {
